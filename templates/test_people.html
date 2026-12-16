@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/cast.js"></script>
+<script>
+// 100 characters = 5 sheets x 20 tiles (seek(t) -> sheet t). Every character is built by person() with the shared rules.
+const SKIN = ['#F6C3A0', '#F2A072', '#E8956A', '#D9895E', '#C87A54', '#A8633F', '#8A4E36', '#6E3A26', '#5A2E1E', '#F0B48E'];
+const HAIR = ['#2E1660', '#1A1028', '#4A2378', '#E07A2E', '#F2C14E', '#8A4E2E', '#E8E6FA', '#C9C6E8', '#3E7BFF', '#FF5A8E', '#2CC6B0', '#6E3A26'];
+const TOPS = ['#FFC23A', '#2CC6B0', '#FF5A6B', '#3DD08A', '#3E7BFF', '#8A55E8', '#FF8A3D', '#E0418C', '#F4F0FF', '#1E7A6E', '#FFB0C8', '#5A6BFF'];
+const PANTS = ['#25205E', '#2A2470', '#3E7BFF', '#4A3A30', '#1E1868', '#6A3BC8', '#2A6A5E', '#8A4E2E'];
+const SHOES = ['#2B1E5C', '#FFC23A', '#F4F0FF', '#FF5A6B', '#14102E', '#2CC6B0'];
+const BG = [['#2A1A7A', '#6A3BC8'], ['#0E4A6A', '#2CA6B0'], ['#5A1E5A', '#C2338F'], ['#1E5A3A', '#3DD08A'], ['#6A2A1A', '#FF8A3D'], ['#1A2A6A', '#4A6BE8']];
+const STYLES = ['curly', 'bun', 'long', 'short', 'bald'], POSES = ['down', 'wave', 'hip', 'hold'], MOUTHS = ['smile', 'smile', 'open', 'flat', 'o'];
+window.DURATION = 5;
+// before/after test: same 5 characters, top row without the detail pass, bottom row with it
+window.seek = async (t) => { _gid = 0; const sheet = Math.floor(t); let s = BASE_DEFS;
+  for (let i = 0; i < 10; i++) { srand(1000 + sheet * 97); const pick0 = a => a[Math.floor(rnd() * a.length)];
+    for (let k = 0; k < (i % 5) * 40; k++) rnd();
+    const col = i % 5, row = Math.floor(i / 5), x0 = col * 384, y0 = row * 540, id = `p${sheet}_${i}`;
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const kid = rnd() < .3, hs = pick(STYLES), skin = pick(SKIN), bg = pick(BG);
+    const o = { id, kid, skin, hair: hs === 'bald' ? pick(['#E8E6FA', '#C9C6E8', '#2E1660']) : pick(HAIR), hairStyle: kid && hs === 'bald' ? 'curly' : hs,
+      top: pick(TOPS), pants: pick(PANTS), shoes: pick(SHOES), collar: rnd() < .5 ? '#F4F0FF' : undefined,
+      stripe: rnd() < .2 ? '#F4F0FF' : undefined, coat: !kid && rnd() < .14 ? '#F4F0FF' : undefined, skirt: rnd() < .2 ? pick(TOPS) : undefined,
+      glasses: rnd() < .18 ? '#1E1640' : undefined, earring: rnd() < .2 ? pick(['#FFC23A', '#2ED3E6', '#FF5A8E']) : undefined,
+      beard: !kid && rnd() < .15 ? pick(['#E8E6FA', '#2E1660', '#6E3A26', '#E07A2E']) : undefined, hat: rnd() < .12 ? pick(['#FF5A6B', '#3E7BFF', '#FFC23A']) : undefined,
+      freckles: rnd() < .3, poseL: pick(POSES), poseR: pick(POSES), mouth: pick(MOUTHS), prop: rnd() < .15 ? pick(['book', 'flask']) : undefined, belt: rnd() < .15 ? '#1A1440' : undefined };
+    if (o.prop) o.poseR = 'hold';
+    const [bgId, bgd] = linGrad([[0, bg[0]], [1, bg[1]]]);
+    o.detail = row === 1;
+    s += `<g transform="translate(${x0} ${y0})"><clipPath id="c${id}"><rect width="380" height="532" rx="10"/></clipPath><g clip-path="url(#c${id})">${bgd}<rect width="380" height="532" fill="url(#${bgId})"/>`
+       + glow(190, 500, 260, '#FFFFFF', .12)
+       + person(190, 500, { ...o, scale: kid ? .62 : .56 })
+       + `<rect x="10" y="10" width="${row ? 74 : 86}" height="30" rx="7" fill="#151030" opacity=".8"/><text x="${row ? 47 : 53}" y="31" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="17" fill="${row ? '#2ED3E6' : '#FFC23A'}">${row ? 'AFTER' : 'BEFORE'}</text></g></g>`;
+  }
+  document.getElementById('s').innerHTML = s; };
+seek(0);
+</script></body></html>

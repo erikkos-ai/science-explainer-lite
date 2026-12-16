@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/elements.js"></script>
+<script>
+// 100 recurring elements = 10 families x 10 variants. Sheet t shows families 2t and 2t+1 (2 rows each).
+const E = ['neutral', 'happy', 'curious', 'surprised', 'worried', 'laugh', 'sad', 'determined', 'sleepy', 'love'];
+const FAM = [
+  { name: 'Molecule', f: elMolecule, bg: ['#FFF4C4', '#FFE09A'], v: i => ({ col: ['#8A55E8', '#FF5A8E', '#2CC6B0', '#3E7BFF', '#FF8A3D', '#6A3BC8', '#3DD08A', '#E0418C', '#FFC23A', '#5A6BFF'][i], n: 5 + i % 2, sat: i % 2 ? 0 : 3 + i % 3, sat2: ['#2ED3E6', '#FFC23A', '#FF5A6B'][i % 3], expr: E[i] }) },
+  { name: 'Atom', f: elAtom, bg: ['#120A3A', '#2A1A7A'], v: i => ({ n: [3, 5, 7, 9, 12, 16, 20, 4, 8, 14][i], orbits: 1 + i % 3, p: ['#FF5A6B', '#FF8A3D', '#FF5A8E'][i % 3], q: ['#3E7BFF', '#8A55E8', '#2CC6B0'][i % 3], e: ['#7FF0FF', '#FFE07A', '#C9FF7A'][i % 3], expr: i % 3 === 0 ? E[i] : null }) },
+  { name: 'Virus', f: elVirus, bg: ['#FFF0D0', '#FFC89A'], v: i => ({ col: ['#3DD08A', '#FF5A6B', '#8A55E8', '#2CC6B0', '#FF8A3D', '#3E7BFF', '#E0418C', '#6AB84E', '#C2452E', '#5A6BFF'][i], knob: ['#FFC23A', '#FF5A8E', '#7FF0FF', '#FFE07A'][i % 4], n: 9 + i % 5, shape: i === 4 || i === 9 ? 'phage' : i === 2 || i === 7 ? 'ico' : i % 3 === 1 ? 'club' : 'ball', dots: i % 2 === 0, expr: i % 2 ? ['determined', 'laugh', 'curious', 'neutral', 'determined'][i >> 1] : null }) },
+  { name: 'Bacterium', f: elBacteria, bg: ['#E8FFF0', '#B8F0D8'], v: i => ({ col: ['#3DD08A', '#FFC23A', '#FF8A3D', '#8A55E8', '#2CC6B0', '#FF5A8E', '#6AB84E', '#3E7BFF', '#E07A2E', '#C2338F'][i], kind: ['rod', 'rod', 'cocci', 'vibrio', 'rod', 'spiral', 'rod', 'cocci', 'vibrio', 'rod'][i], flag: [1, 2, 0, 1, 0, 0, 2, 0, 1, 1][i], pili: i === 0 || i === 4 || i === 9, spots: i === 0 || i === 4 || i === 9 ? tone(['#3DD08A', '#2CC6B0', '#C2338F'][i % 3], -.3) : i % 3 === 0 ? '#FFFFFF' : null, L: 90 + (i % 3) * 30, expr: E[(i + 3) % 10] }) },
+  { name: 'Immune cell', f: elImmune, bg: ['#FFE8E0', '#FFB8A8'], v: i => ({ col: ['#F4F0FF', '#FFD7A0', '#C9F0FF', '#B04AE0', '#E8E0FF', '#B8F0C8', '#FFF0B8', '#9A3AD0', '#FFD0C0', '#E0D0FF'][i], kind: ['macro', 'neutro', 'tcell', 'dendritic', 'macro', 'tcell', 'neutro', 'dendritic', 'macro', 'tcell'][i], acc: ['#8A55E8', '#FF5A8E', '#3E7BFF', '#FF8A3D', '#2CC6B0'][i % 5], expr: ['determined', 'happy', 'curious', 'determined', 'laugh', 'surprised', 'worried', 'neutral', 'love', 'determined'][i] }) },
+  { name: 'Red blood cell', f: elRBC, bg: ['#5A0E2A', '#A8223A'], v: i => ({ col: ['#E8384F', '#FF4F5E', '#D92E4A', '#FF5A6B', '#E8384F', '#C8283E', '#FF6A5A', '#E8384F', '#FF4F70', '#D93A3A'][i], n: [1, 2, 3, 3, 2, 3, 1, 3, 2, 3][i], tilt: [.8, .6, .9, .7, .5, .8, 1, .6, .75, .85][i], expr: i % 2 ? null : E[i] }) },
+  { name: 'Protein', f: elProtein, bg: ['#FFF4C4', '#FFD98A'], v: i => ({ kind: ['antibody', 'enzyme', 'receptor', 'antibody', 'enzyme', 'antibody', 'receptor', 'enzyme', 'antibody', 'enzyme'][i], col: ['#2CC6B0', '#2ED3E6', '#8A55E8', '#FFC23A', '#3DD08A', '#FF8A3D', '#3E7BFF', '#2CC6B0', '#FF5A8E', '#5A6BFF'][i], acc: ['#FF5A8E', '#FF6AB0', '#FFC23A', '#8A55E8', '#FF8A3D', '#3E7BFF', '#FF5A6B', '#FFC23A', '#2CC6B0', '#FF5A8E'][i], expr: E[i] }) },
+  { name: 'DNA', f: elDNA, bg: ['#0E1A4A', '#2A2A8A'], v: i => ({ kind: i % 3 === 2 ? 'chromo' : 'helix', ph: i * .7, a: ['#3E7BFF', '#2CC6B0', '#8A55E8', '#FF5A8E', '#3DD08A'][i % 5], b: ['#FF5A8E', '#FFC23A', '#2ED3E6', '#3E7BFF', '#FF8A3D'][i % 5], expr: i === 5 || i === 8 ? E[i] : null }) },
+  { name: 'Space body', f: elPlanet, bg: ['#070B33', '#1E1A6A'], v: i => ({ kind: ['earth', 'gas', 'ringed', 'moon', 'sun', 'earth', 'gas', 'ringed', 'moon', 'sun'][i], col: ['#1F80C8', '#FF8A3D', '#E8C890', '#C9C6E8', '#FFC23A', '#2CA6C8', '#8A55E8', '#5AC8E0', '#B8A890', '#FF6A5A'][i], land: i === 5 ? '#FFC23A' : '#3DD08A', ring: ['#FFE7B8', '#C9F0FF'][i % 2], spot: '#C2452E', atm: ['#7FD8FF', '#FFB07A', '#FFE7B8', '#C9C6E8', '#FFC23A'][i % 5], expr: [null, null, null, 'sleepy', 'happy', null, null, null, null, 'surprised'][i] }) },
+  { name: 'Cell', f: elCell, bg: ['#FFD08A', '#FF9A6A'], v: i => ({ kind: i % 3 === 2 ? 'neuron' : 'cell', col: ['#8A55E8', '#3E7BFF', '#FF5A8E', '#2CC6B0'][i % 4], acc: ['#FFC23A', '#FF8A3D', '#2ED3E6'][i % 3], layers: [['#FF7FA8', '#D9409A', '#6A1E7A', '#B0309A'], ['#7FD8FF', '#3E7BFF', '#1E1868', '#3A4AC8'], ['#B8F08A', '#3DD08A', '#1E5A3A', '#2CA680'], ['#FFE07A', '#FFB03A', '#8A3A1E', '#E07A2E']][i % 4], inside: ['#FF8A6A', '#5AB8FF', '#8AE8A0', '#FFC86A'][i % 4], nuc: ['#8A55E8', '#FF5A8E', '#3E7BFF', '#C2338F'][i % 4], expr: i % 2 ? E[i] : null }) },
+];
+window.DURATION = 5;
+window.seek = async (t) => { _gid = 0; const sheet = Math.floor(t); let s = BASE_DEFS + `<defs><filter id="sh" filterUnits="userSpaceOnUse" x="-600" y="-600" width="1200" height="1200"><feDropShadow dx="9" dy="13" stdDeviation="2.5" flood-color="#3A1040" flood-opacity=".24"/></filter></defs>`;
+  for (let i = 0; i < 20; i++) { const F = FAM[sheet * 2 + Math.floor(i / 10)], v = i % 10, col = i % 5, row = Math.floor(i / 5), id = `t${i}`;
+    const o = { seed: 700 + sheet * 40 + i, ...F.v(v) }, [g, gd] = linGrad([[0, F.bg[0]], [1, F.bg[1]]]);
+    srand(o.seed + 9); const dark = parseInt(F.bg[0].slice(1, 3), 16) < 128;
+    s += `<g transform="translate(${col * 384} ${row * 270})"><clipPath id="c${id}"><rect width="380" height="266" rx="10"/></clipPath><g clip-path="url(#c${id})">${gd}<rect width="380" height="266" fill="url(#${g})"/>`
+       + (dark ? stars(30, [0, 0, 380, 266]) : dust(14, [0, 0, 380, 266], tone(F.bg[1], -.08), { rmin: 4, rmax: 14, amin: .3, amax: .7 }))
+       + `<g class="fit"><g filter="${dark ? '' : 'url(#sh)'}">${F.f(o)}</g></g>`
+       + `<text x="14" y="28" font-family="Nunito" font-weight="800" font-size="18" fill="${dark ? '#FFFFFF' : '#5A2E5A'}" opacity=".8">${F.name} ${v + 1}</text></g></g>`; }
+  document.getElementById('s').innerHTML = s;
+  document.querySelectorAll('g.fit').forEach(g => { const b = g.getBBox(), sc = Math.min(300 / b.width, 196 / b.height, 2);
+    g.setAttribute('transform', `translate(${190 - (b.x + b.width / 2) * sc} ${148 - (b.y + b.height / 2) * sc}) scale(${sc})`); });
+  await document.fonts.ready; };
+seek(0);
+</script></body></html>

@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/elements.js"></script>
+<script>
+// Side-by-side: their frame crop (left) vs our builder output (right), same background colour.
+// Fill P with YOUR OWN reference crops (put them in templates/refs/, they are never shipped with the skill):
+// [label, crop file name without .png, background colour sampled from the crop, () => builder call]
+const P = [
+  ['Molecule cluster', 'molecule', '#ffecaa', () => elMolecule({ seed: 3, col: '#8A55E8', n: 6, expr: 'worried' })],
+  ['Virus (spiked)', 'virus', '#ffd40a', () => elVirus({ seed: 5, col: '#B0184E', knob: '#7FE03A', spike: '#4FC02A', n: 16, dots: true })],
+  ['Virus (icosahedral)', 'icovirus', '#ffd40a', () => elVirus({ seed: 6, shape: 'ico', col: '#2FA84A', knob: '#FF9A2E' })],
+  ['Bacterium', 'bacterium', '#ffd40a', () => elBacteria({ seed: 7, col: '#5FD03A', kind: 'rod', pili: true, spots: '#1E7A3A', L: 200, r: 36 })],
+];
+window.DURATION = Math.ceil(P.length / 4);
+window.seek = async (t) => { _gid = 0; const pg = Math.floor(t); let s = BASE_DEFS + `<defs><filter id="sh" filterUnits="userSpaceOnUse" x="-600" y="-600" width="1200" height="1200"><feDropShadow dx="9" dy="13" stdDeviation="2.5" flood-color="#3A1040" flood-opacity=".24"/></filter></defs>`;
+  for (let i = 0; i < 4; i++) { if (!P[pg * 4 + i]) break; const [name, img, bg, f] = P[pg * 4 + i], x0 = (i % 2) * 960, y0 = Math.floor(i / 2) * 540, dark = parseInt(bg.slice(1, 3), 16) < 128;
+    s += `<g transform="translate(${x0} ${y0})"><text x="30" y="48" font-family="Nunito" font-weight="800" font-size="30" fill="#fff">${name}</text>
+      <clipPath id="L${i}"><rect x="20" y="70" width="450" height="450" rx="14"/></clipPath><clipPath id="R${i}"><rect x="490" y="70" width="450" height="450" rx="14"/></clipPath>
+      <image href="refs/${img}.png" x="20" y="70" width="450" height="450" preserveAspectRatio="xMidYMid slice" clip-path="url(#L${i})"/>
+      <g clip-path="url(#R${i})"><rect x="490" y="70" width="450" height="450" fill="${bg}"/>${dark ? stars(25, [490, 70, 940, 520]) : ''}<g class="fit"><g filter="${dark ? '' : 'url(#sh)'}">${f()}</g></g></g>
+      <rect x="32" y="482" width="96" height="28" rx="6" fill="#151030" opacity=".8"/><text x="80" y="503" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="18" fill="#FFC23A">THEIRS</text>
+      <rect x="502" y="482" width="80" height="28" rx="6" fill="#151030" opacity=".8"/><text x="542" y="503" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="18" fill="#2ED3E6">OURS</text></g>`; }
+  document.getElementById('s').innerHTML = s;
+  document.querySelectorAll('g.fit').forEach((g, i) => { const b = g.getBBox(), sc = Math.min(340 / b.width, 340 / b.height, 2.4), cx = 715, cy = 295;
+    g.setAttribute('transform', `translate(${cx - (b.x + b.width / 2) * sc} ${cy - (b.y + b.height / 2) * sc}) scale(${sc})`); });
+  await new Promise(r => setTimeout(r, 300)); await document.fonts.ready; };
+seek(0);
+</script></body></html>

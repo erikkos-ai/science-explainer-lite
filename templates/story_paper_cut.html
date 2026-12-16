@@ -1,0 +1,357 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/animals.js"></script><script src="../engine/motion.js"></script><script src="../engine/cast.js"></script><script src="../engine/elements.js"></script><script src="../engine/jungle.js"></script>
+<script>
+// "What happens when you cut your finger" - 30 s explainer test. One continuous world (skin cross-section) under a moving camera.
+// BEAT SHEET (one visual change every 1.5-3 s)
+// 0.0  reading a book (idle breath, blink)      | 0.9 paper cut: flinch, "o" mouth, burst at the hand  | 1.5 push in to the hand, 1.9 iris dive
+// 2.5  skin splits open (overshoot)              | 2.8 blood wells up                                  | 3.6 three bacteria fall in, splash, look around, grin
+// 4.7  bacteria wriggle off into the tissue      | 6.0 push in: platelets rise, stick, spike out (pill) | 8.8 fibrin net weaves across the plug
+// 9.7  close-up: a torn skin cell panics, SHOUTS | 10.4 alarm rings sweep down to the blood vessel       | 11.5 white cells inside brake, look up, frown
+// 12.5 they squeeze out through the vessel wall  | 15.0 hunt: grab two bacteria                         | 17.6 close-up: the last bacterium meets a macrophage
+// 18-21 stare, deadpan blink, nervous grin, gulp, happy chew, burp | 21.6 pull back: scab + new skin cells pop in | 25.4 pan up, iris out to the person waving. Title.
+window.DURATION = 30;
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - cl(t), 3);
+const caption = (txt, a) => a <= 0 ? '' : `<g opacity="${a}" transform="translate(0 ${(1 - a) * 16})"><rect x="${960 - txt.length * 14.5 - 30}" y="934" width="${txt.length * 29 + 60}" height="78" rx="39" fill="#120C34" opacity=".75"/>
+  <text x="960" y="988" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="44" fill="#FFF6E0">${txt}</text></g>`;
+const capA = (t, a, b) => Math.min(seg(t, a, a + .35), 1 - seg(t, b - .35, b));
+const burst = (x, y, p, col, n = 10, R = 120) => p <= 0 || p >= 1 ? '' : Array.from({ length: n }, (_, i) => { const a = i / n * 6.28 + .3, d = easeOut(p) * R, r = (1 - p) * 9 + 2;
+  return sparkle(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 1.6, col, 1 - p); }).join('') + `<circle cx="${x}" cy="${y}" r="${easeOut(p) * R * .8}" fill="none" stroke="${col}" stroke-width="${(1 - p) * 10}" opacity="${1 - p}"/>`;
+const motes = (t, n, col, seedv, box = [0, 0, 1920, 1080], speed = 18) => { srand(seedv); let s = ''; for (let i = 0; i < n; i++) { const x0 = rr(box[0], box[2]), y0 = rr(box[1], box[3]), r = rr(2, 6), ph = rr(0, 6.28);
+  const x = x0 + Math.sin(t * .6 + ph) * 30, y = box[1] + ((y0 - box[1] - t * speed * rr(.5, 1.4)) % (box[3] - box[1]) + (box[3] - box[1])) % (box[3] - box[1]);
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="${(.35 + .45 * Math.sin(t * 2 + ph) ** 2).toFixed(2)}"/>`; } return s; };
+
+// ================= CELL RIG =================
+// every character = body layers + a face that slides toward where it looks (that is how a round cell "turns its head")
+const INK = '#241038';
+function cface(x, y, R, o) { const lk = o.look || [0, 0], fx = x + lk[0] * R * .3, fy = y + lk[1] * R * .22, ex = R * .25, er = R * .1 * (o.eyeK || 1), bl = cl(o.blink || 0); let s = '';
+  [-1, 1].forEach(sd => { const cx = fx + sd * ex;
+    if (o.happy) s += `<path d="M${cx - er * 1.2} ${fy + er * .4} Q${cx} ${fy - er * 1.3} ${cx + er * 1.2} ${fy + er * .4}" stroke="${INK}" stroke-width="${er * .75}" fill="none" stroke-linecap="round"/>`;
+    else if (bl > .8) s += `<path d="M${cx - er * 1.15} ${fy} L${cx + er * 1.15} ${fy}" stroke="${INK}" stroke-width="${er * .75}" stroke-linecap="round"/>`;
+    else s += `<ellipse cx="${cx}" cy="${fy + er * bl * .5}" rx="${er}" ry="${er * (1 - bl)}" fill="${INK}"/>`;
+    if (o.brow) s += `<path d="M${cx - er * 1.3} ${fy - er * 2.1} L${cx + er * 1.3} ${fy - er * 2.1}" stroke="${INK}" stroke-width="${er * .8}" stroke-linecap="round" transform="rotate(${o.brow * sd} ${cx} ${fy - er * 2.1})"/>`; });
+  const my = fy + R * .25, mw = R * .15, lw = er * .75, op = o.open || 0, m = o.mouth || 'smile';
+  if (op > .04) s += `<path d="M${fx - mw * (1 + op * .3)} ${my - mw * .25} Q${fx} ${my + mw * (.5 + 2.4 * op)} ${fx + mw * (1 + op * .3)} ${my - mw * .25}Z" fill="${INK}" stroke="${INK}" stroke-width="${lw * .8}" stroke-linejoin="round"/>`
+    + (op > .4 ? `<ellipse cx="${fx}" cy="${my + mw * (.2 + 1.5 * op)}" rx="${mw * .55}" ry="${mw * .3 * op}" fill="#E0566E"/>` : '');
+  else s += `<path d="${{ smile: `M${fx - mw} ${my - mw * .1} Q${fx} ${my + mw * .7} ${fx + mw} ${my - mw * .1}`, flat: `M${fx - mw * .8} ${my + mw * .1} L${fx + mw * .8} ${my + mw * .1}`,
+    frown: `M${fx - mw * .8} ${my + mw * .4} Q${fx} ${my - mw * .3} ${fx + mw * .8} ${my + mw * .4}`, wave: `M${fx - mw * 1.1} ${my} q${mw * .55} ${-mw * .5} ${mw * 1.1} 0 q${mw * .55} ${mw * .5} ${mw * 1.1} 0`,
+    grin: `M${fx - mw * 1.3} ${my - mw * .3} Q${fx} ${my + mw * .5} ${fx + mw * 1.3} ${my - mw * .3}` }[m]}" stroke="${INK}" stroke-width="${lw}" fill="none" stroke-linecap="round"/>`;
+  if (o.sweat > 0) { const sx = fx + R * .62, sy = fy - R * .4 + o.sweat * R * .25, k = R * .13; s += `<path d="M${sx} ${sy - k * 1.6} C${sx + k} ${sy - k * .2} ${sx + k} ${sy + k} ${sx} ${sy + k} C${sx - k} ${sy + k} ${sx - k} ${sy - k * .2} ${sx} ${sy - k * 1.6}Z" fill="#BFF4FF" opacity="${cl(o.sweat * 3)}"/>`; }
+  if (o.cheek) s += [-1, 1].map(sd => `<ellipse cx="${fx + sd * ex * 1.75}" cy="${my - R * .04}" rx="${R * .1}" ry="${R * .06}" fill="#FF6F9E" opacity=".45"/>`).join('');
+  return s; }
+const wobPath = (R, t, sd, wob = .05, N = 11) => smoothClosed(Array.from({ length: N }, (_, i) => { const a = i / N * 6.2832, r = R * (1 + wob * Math.sin(3 * a + t * 2.2 + sd) + wob * .6 * Math.sin(5 * a - t * 3.1 + sd * 2)); return [Math.cos(a) * r, Math.sin(a) * r]; }));
+// cell(x, y, R, {col, acc, kind: neutro|macro|skin, t, seed, sq (1 = rest, >1 tall), rot, arms [[deg, len 0..1]], prey 0..1 (swallowed bacterium shrinking inside), face options})
+function cell(x, y, R, o) { const c = o.col, t = o.t || 0, sd = o.seed || 1, sq = o.sq || 1; let s = '';
+  const B = wobPath(R, t, sd, o.wob ?? .05);
+  s += `<path d="${B}" fill="#2A0A30" opacity=".16" transform="translate(${R * .14} ${R * .22})"/>`;
+  (o.arms || []).forEach(([a, L]) => { if (L <= .02) return; const r = a * Math.PI / 180, x2 = Math.cos(r) * R * (.85 + L), y2 = Math.sin(r) * R * (.85 + L);
+    s += limb(0, 0, x2 + R * .03, y2 + R * .06, R * .36, R * .24, tone(c, -.18)) + limb(0, 0, x2 - R * .02, y2 - R * .03, R * .3, R * .2, c); });
+  s += `<path d="${B}" fill="${tone(c, -.18)}"/><path d="${B}" fill="${c}" transform="translate(${-R * .04} ${-R * .06}) scale(.9)"/><path d="${B}" fill="${tone(c, .08)}" opacity=".9" transform="translate(${-R * .2} ${-R * .24}) scale(.5)"/>`;
+  if (o.kind === 'neutro') { const a = o.acc; [[-.34, .44, .19], [0, .52, .21], [.34, .44, .19]].forEach(([u, v, r]) => s += `<circle cx="${u * R + R * .03}" cy="${v * R + R * .05}" r="${r * R}" fill="${tone(a, -.2)}"/>`);
+    [[-.34, .44, .19], [0, .52, .21], [.34, .44, .19]].forEach(([u, v, r]) => s += `<circle cx="${u * R}" cy="${v * R}" r="${r * R}" fill="${a}"/><circle cx="${u * R - r * R * .3}" cy="${v * R - r * R * .35}" r="${r * R * .35}" fill="${tone(a, .14)}"/>`); }
+  if (o.kind === 'macro') [[-.5, .5, .09], [.55, .4, .07], [.4, .66, .06], [-.62, .1, .06], [.66, -.2, .05]].forEach(([u, v, r]) => s += castC(u * R, v * R, r * R, .2) + sball(u * R, v * R, r * R, o.acc, { sh: .2 }));
+  if (o.prey > 0) { const k = o.prey, px = (o.preyX || 0), py = (o.preyY || R * .35);
+    s += `<g opacity="${.5 * cl(k * 3)}" transform="translate(${px} ${py}) scale(${.35 + .65 * k}) rotate(${(1 - k) * 160})"><path d="${rrect(-R * .42, -R * .2, R * .84, R * .4, R * .2)}" fill="${tone(c, -.38)}"/></g>`; }
+  if (o.face !== false) s += cface(0, -R * .1, R, o);
+  return `<g transform="translate(${x} ${y}) rotate(${o.rot || 0}) scale(${1 / Math.sqrt(sq)} ${sq})">${s}</g>`; }
+// rod bacterium with a whipping flagellum
+function bact(x, y, R, o) { const c = o.col || '#86D94A', t = o.t || 0, L = R * 1.5, dir = o.dir || 1, sq = o.sq || 1; let s = '';
+  const P = []; for (let k = 0; k <= 6; k++) P.push([-dir * (L / 2 + R * .7 + k * R * .45), Math.sin(t * 15 + k * 1.2) * R * .28 * (k / 6 + .2)]);
+  s += `<path d="${tube(P, R * .2, R * .07, 24)}" fill="${tone(c, -.32)}"/>`;
+  s += `<path d="${rrect(-L / 2 - R + R * .06, -R + R * .16, L + 2 * R, 2 * R, R)}" fill="#1A0A30" opacity=".15" transform="translate(${R * .1} ${R * .12})"/>`;
+  s += limb(-L / 2, R * .1, L / 2, R * .1, R, R, tone(c, -.2)) + limb(-L / 2, -R * .04, L / 2, -R * .04, R * .9, R * .9, c) + limb(-L / 2 + R * .2, -R * .44, L / 2 - R * .5, -R * .44, R * .26, R * .26, tone(c, .16));
+  [[-.62, .35, .17], [-.15, .5, .13], [-.45, -.15, .12]].forEach(([u, v, r]) => s += `<circle cx="${dir * u * L}" cy="${v * R}" r="${r * R}" fill="${tone(c, -.12)}"/>`);
+  s += cface(dir * L * .3, -R * .06, R * 1.15, o);
+  return `<g transform="translate(${x} ${y}) rotate(${o.rot || 0}) scale(${1 / Math.sqrt(sq)} ${sq})">${s}</g>`; }
+function rbc(x, y, r, rot, tilt = .8) { const c = '#E23A4E';
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(1 ${tilt})"><circle r="${r}" fill="${tone(c, -.2)}" transform="translate(0 ${r * .12})"/><circle r="${r}" fill="${c}"/><circle cx="${r * .05}" cy="${r * .05}" r="${r * .56}" fill="${tone(c, -.12)}"/><circle cx="${-r * .08}" cy="${-r * .08}" r="${r * .42}" fill="${tone(c, -.2)}"/>
+  <path d="M${-r * .8} ${-r * .18} A${r * .84} ${r * .84} 0 0 1 ${r * .28} ${-r * .78}" stroke="${tone(c, .16)}" stroke-width="${r * .12}" fill="none" stroke-linecap="round"/></g>`; }
+function platelet(x, y, r, act, rot) { const c = '#FFC94A'; let s = '';
+  if (act > 0) for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + rot * .02, L = r * (.35 + .25 * ((i * 37) % 5) / 5) * act; s += limb(Math.cos(a) * r * .5, Math.sin(a) * r * .5, Math.cos(a) * (r + L), Math.sin(a) * (r + L), r * .34, r * .24, tone(c, -.14)); }
+  return `<g transform="translate(${x} ${y}) rotate(${rot})">${s}<ellipse rx="${r}" ry="${r * .7}" fill="${tone(c, -.2)}" transform="translate(0 ${r * .12})"/><ellipse rx="${r}" ry="${r * .7}" fill="${c}"/><ellipse cx="${-r * .25}" cy="${-r * .2}" rx="${r * .45}" ry="${r * .25}" fill="${tone(c, .14)}"/><circle cx="${r * .3}" cy="${r * .1}" r="${r * .16}" fill="${tone(c, -.22)}"/></g>`; }
+
+// ================= WORLD: skin cross-section =================
+const WX = 960, SKIN_TOP = 300, VES = 1000;
+const hw0 = y => y < SKIN_TOP - 40 ? 0 : 16 + 118 * Math.pow(cl(1 - (y - SKIN_TOP) / (VES - SKIN_TOP)), 1.3);
+const SKIN = (() => { srand(77); const C = []; const rows = [[318, 34, 150, '#F7B98E'], [372, 52, 92, '#F5A27E'], [432, 56, 84, '#EE9478'], [492, 58, 76, '#D9789A']];
+  rows.forEach(([y, h, w, c], ri) => { let x = -1000 + rr(0, w); while (x < 2900) { const ww = w * rr(.85, 1.15); C.push({ x: x + ww / 2, y, w: ww - 8, h, c: hue(tone(c, rr(-.03, .03)), rr(-5, 5)), ri, nuc: ri > 0 });
+    x += ww; } }); return C; })();
+const FIB = (() => { srand(12); return Array.from({ length: 26 }, () => { const x = rr(-900, 2800), y = rr(560, 960), L = rr(160, 320), a = rr(-.4, .4); return { x, y, L, a, w: rr(14, 22), c: rnd() < .5 ? '#F7B4C6' : '#E2799A' }; }); })();
+const FAT = (() => { srand(5); const F = []; for (let x = -1000; x < 2900; x += 120) for (let y = 1290; y < 1700; y += 115) F.push([x + rr(-20, 20) + (y % 230 ? 60 : 0), y + rr(-15, 15), rr(52, 64)]); return F; })();
+function skinCell(cc, sc = 1) { const { x, y, w, h, c, ri } = cc; if (sc <= 0) return ''; const r = Math.min(h / 2, ri === 0 ? 14 : 24);
+  let s = `<path d="${rrect(x - w / 2, y - h / 2 + 5, w, h, r)}" fill="${tone(c, -.16)}"/><path d="${rrect(x - w / 2, y - h / 2, w, h - 4, r)}" fill="${c}"/><path d="${rrect(x - w / 2 + 8, y - h / 2 + 6, w * .45, h * .28, h * .14)}" fill="${tone(c, .09)}"/>`;
+  if (cc.nuc) s += `<circle cx="${x + w * .12}" cy="${y + 4}" r="${h * .16}" fill="${tone(c, -.15)}"/><circle cx="${x + w * .1 - 3}" cy="${y}" r="${h * .07}" fill="${tone(c, -.04)}"/>`;
+  return sc === 1 ? s : `<g transform="translate(${x} ${y}) scale(${sc}) translate(${-x} ${-y})">${s}</g>`; }
+function woundPath(k, y0 = SKIN_TOP, y1 = VES + 26) { if (k <= 0) return ''; const L = [], R = [];
+  for (let y = y0; y <= y1; y += 20) { const w = hw0(y) * k; L.push([WX - w, y]); R.unshift([WX + w, y]); }
+  let d = `M${L[0][0]} ${L[0][1]}`; L.concat(R).forEach(p => d += ` L${p[0].toFixed(1)} ${p[1]}`); return d + 'Z'; }
+
+// ================= TIMELINE STATE =================
+const pullP = t => inOut(seg(t, 22.0, 23.2)), fillF = t => inOut(seg(t, 23.0, 25.3)), pullAmt = t => .45 * Math.max(0, pullP(t) - fillF(t));
+const gapK = t => t < 2.5 ? 0 : t < 22.0 ? backOut(seg(t, 2.5, 2.85), 1.6) : (1 - pullAmt(t)) * (1 - fillF(t));
+const bloodY = t => lerp(VES + 30, 520, easeOut(seg(t, 2.75, 3.8)));
+// bacteria: fall, splash, look around, grin, wriggle off into the tissue, later get hunted
+const BAC = [
+  { x0: 925, land: [930, 528], tl: 3.65, spot: [1230, 650], dir: 1, col: '#86D94A' },
+  { x0: 990, land: [985, 522], tl: 3.85, spot: [1360, 735], dir: 1, col: '#6CCB5A' },
+  { x0: 1020, land: [1018, 530], tl: 4.05, spot: [1480, 640], dir: 1, col: '#9ADF4E' }];
+function bacPos(b, i, t) { const tf = b.tl - .55; if (t < tf) return null;
+  if (t < b.tl) { const u = seg(t, tf, b.tl); return [lerp(b.x0, b.land[0], u), lerp(-160, b.land[1], u * u), u * 300 * (i % 2 ? -1 : 1), 1]; }
+  const go = inOut(seg(t, 4.7 + i * .25, 6.0 + i * .25)); const bob = Math.sin(t * 4 + i) * 6 * (1 - go);
+  const sqL = 1 - .25 * Math.sin(Math.PI * seg(t, b.tl, b.tl + .3));
+  return [lerp(b.land[0], b.spot[0], go), lerp(b.land[1], b.spot[1], go) + bob + Math.sin(t * 2 + i) * 8 * go, Math.sin(t * 3 + i) * 6, sqL]; }
+const PLT = (() => { const P = []; [[528, 5, 30], [566, 4, 30], [604, 4, 26], [640, 3, 26]].forEach(([y, n, st], ri) => { for (let i = 0; i < n; i++) P.push([WX - (n - 1) * st / 2 + i * st, y]); });
+  return P.map(([x, y], i) => ({ x, y, t0: 6.1 + i * .16, sx: WX + ((i * 53) % 60 - 30), rot: (i * 47) % 360 })); })();
+const FIBRIN = [[[876, 536], [960, 572], [1044, 536]], [[890, 596], [960, 628], [1030, 596]]];
+// white blood cells inside the vessel, then out
+const NEU = [{ x: 1150, stop: 1240, exitX: 1190, t: 12.55, hunt: 0 }, { x: 1320, stop: 1400, exitX: 1330, t: 13.0, hunt: 2 }, { x: 1490, stop: 1560, exitX: 1470, t: 13.45, hunt: -1 }];
+function neuState(n, i, t) { // returns x, y, sq, look, brow, mouth
+  let x, y, sq = 1, look = [.6, 0], brow = 0, mouth = 'smile';
+  if (t < 11.5) { x = n.stop - (11.5 - t) * 170; y = 1100 + Math.sin(t * 5 + i) * 6; }
+  else { x = n.stop + 18 * backOut(seg(t, 11.5, 11.8)) - 18; y = 1100; sq = 1 - .18 * Math.sin(Math.PI * seg(t, 11.5, 11.8));
+    look = pose(t, [[0, [.6, 0]], [11.85 + i * .08, [0, -1], .22]]); brow = pose(t, [[0, 0], [12.15 + i * .08, 20, .2]]); mouth = t > 12.15 + i * .08 ? 'flat' : 'smile'; }
+  const ts = n.t; if (t > ts) { const a = seg(t, ts, ts + .35), b = seg(t, ts + .35, ts + .9), c2 = seg(t, ts + .9, ts + 1.2);
+    x = lerp(x, n.exitX, inOut(a)); y = lerp(1100, 1040, inOut(a)) - 160 * inOut(b) - 30 * easeOut(c2);
+    sq = a < 1 ? 1 - .15 * Math.sin(Math.PI * a) : b < 1 ? 1 + 1.1 * Math.sin(Math.PI * b) : 1 + .25 * Math.sin(c2 * Math.PI * 2) * (1 - c2);
+    if (b >= 1) { const gx = [1150, 1300, 1430][i], gy = [800, 860, 790][i], g = inOut(seg(t, ts + 1.1, ts + 1.8)); x = lerp(n.exitX, gx, g); y = lerp(810, gy, g); } }
+  return { x, y, sq, look, brow, mouth }; }
+
+// ================= CAMERA =================
+const CAMK = [[0, [960, 680, .82]], [2.5, [960, 640, .86], .6, 0], [3.2, [960, 540, 1.4], .6, 0], [4.8, [1130, 620, 1.15], .9, 0], [5.9, [960, 600, 1.75], .7, 0], [9.6, [1080, 470, 2.2], .5, 0], [10.4, [1180, 800, .82], .8, 0],
+  [11.3, [1360, 1080, 1.5], .55, 0], [12.4, [1320, 960, 1.15], .9, 0], [14.2, [1320, 760, 1.15], 1.0, 0], [17.4, [1440, 700, 2.0], .7, 0], [21.5, [960, 600, 1.3], 1.0, 0], [25.3, [960, -250, 1.0], 1.1, 0]];
+function camAt(t) { const [cx, cy, z] = pose(t, CAMK); return [cx + Math.sin(t * .35) * 14, cy + Math.cos(t * .27) * 10, z * (1 + .012 * Math.sin(t * .5))]; }
+
+function world(t) { let s = ''; const k = gapK(t);
+  const [sk, skd] = linGrad([[0, '#3BC8C0'], [.6, '#A8F0DC'], [1, '#D8FFE8']]); s += skd + `<rect x="-1200" y="-1400" width="4400" height="${SKIN_TOP + 1400}" fill="url(#${sk})"/>`;
+  s += motes(t, 40, '#FFFFFF', 3, [-600, -900, 2600, 280], 10);
+  // dermis
+  s += `<rect x="-1200" y="${SKIN_TOP + 200}" width="4400" height="900" fill="#EE8AA4"/><rect x="-1200" y="${SKIN_TOP + 200}" width="4400" height="40" fill="#E07896"/>`;
+  FIB.forEach(f => { const ca = Math.cos(f.a), sa = Math.sin(f.a), P = [0, 1, 2, 3].map(j => { const u = j / 3 - .5; return [f.x + ca * f.L * u - sa * Math.sin(j * 2 + t * .8) * 14, f.y + sa * f.L * u + ca * Math.sin(j * 2 + t * .8) * 14]; });
+    s += `<path d="${tube(P, f.w, f.w * .8, 20)}" fill="${f.c}" opacity=".85"/>`; });
+  // fat layer + vessel
+  s += `<rect x="-1200" y="1240" width="4400" height="700" fill="#F7C86A"/>` + FAT.map(([x, y, r]) => `<circle cx="${x + 4}" cy="${y + 8}" r="${r}" fill="#E2A848"/><circle cx="${x}" cy="${y}" r="${r * .94}" fill="#FFD884"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .35}" fill="#FFE9B0"/>`).join('');
+  s += `<rect x="-1200" y="${VES - 18}" width="4400" height="236" fill="#B02848"/><rect x="-1200" y="${VES - 18}" width="4400" height="20" fill="#D04466"/><rect x="-1200" y="${VES + 22}" width="4400" height="158" fill="#6E0C2A"/><rect x="-1200" y="${VES + 70}" width="4400" height="50" fill="#80123A" opacity=".8"/>`;
+  srand(9); for (let i = 0; i < 34; i++) { const x0 = rr(-1200, 3200), y = VES + rr(50, 150), x = ((x0 + t * 170 * rr(.8, 1.2)) % 4400 + 4400) % 4400 - 1200; s += rbc(x, y, rr(24, 30), rr(-30, 30) + t * 40 * (i % 2 ? 1 : -1), rr(.5, .9)); }
+  // epidermis
+  const pa = pullAmt(t); let gs = '';
+  SKIN.forEach((cc, i) => { const dx = cc.x - WX, sg = dx < 0 ? -1 : 1, h0 = hw0(cc.y), inGap = Math.abs(dx) < h0 + cc.w * .3;
+    if (!inGap || t < 2.5) { if (cc.hero && t > 9.4 && t < 12.5) return; const fall = cl(1 - (Math.abs(dx) - h0) / 380);
+      s += pa > 0 && fall > 0 ? skinCell({ ...cc, x: cc.x - sg * pa * h0 * fall }) : skinCell(cc); return; }
+    const ta = 23.0 + (3 - cc.ri) * .42 + (1 - Math.abs(dx) / (h0 + 40)) * .4; if (t < ta) return; const a = seg(t, ta, ta + .5), e = backOut(a, 1.4), ex = WX + sg * h0 * .55 * (1 - pa);
+    if (a < 1) gs += `<circle cx="${lerp(ex, cc.x, e * .5) + sg * cc.w * .25}" cy="${cc.y}" r="${cc.h * .32 * (1 - a)}" fill="${cc.c}"/>`;
+    gs += skinCell({ ...cc, x: lerp(ex, cc.x, e) }, .55 + .45 * e); });
+  // wound + blood + plug
+  if (k > 0) { const W = woundPath(k), id = 'wd'; s += `<path d="${W}" fill="#C64A72"/><path d="${W}" fill="#B8F2E2" transform="translate(${WX} ${SKIN_TOP}) scale(.86 1) translate(${-WX} ${-SKIN_TOP})"/><clipPath id="${id}"><path d="${W}"/></clipPath><g clip-path="url(#${id})">`;
+    const by = bloodY(t); let d = `M${WX - 300} ${by}`; for (let x = WX - 300; x <= WX + 300; x += 40) d += ` Q${x + 20} ${by + Math.sin(x * .05 + t * 5) * 10} ${x + 40} ${by}`;
+    s += `<path d="${d} L${WX + 300} ${VES + 60} L${WX - 300} ${VES + 60}Z" fill="#C8203A"/><rect x="${WX - 300}" y="${by + 80}" width="600" height="600" fill="#A8162E" opacity=".7"/>`;
+    for (let i = 0; i < 9; i++) { const yy = lerp(VES + 40, by + 30 + (i % 3) * 50, easeOut(seg(t, 2.8 + i * .06, 3.9 + i * .05))) + (i * 97 % 300) * (by < 700 ? 1 : 0); if (yy > VES + 20) continue;
+      s += rbc(WX - 60 + (i * 37 % 120) + Math.sin(t * 2 + i) * 8, yy, 22, t * 60 + i * 40, .7); }
+    s += `</g>`; }
+  // new tissue fibres knitting across the cut while it heals
+  if (t > 23.0) [660, 740, 820, 900].forEach((y, i) => { const g = inOut(seg(t, 23.2 + i * .25, 24.6 + i * .25)); if (g <= 0) return; const L = 150 * g;
+    s += `<path d="${tube([[WX - 150, y], [WX - 150 + L * .5, y - 12], [WX - 150 + L, y + 4]], 16, 13, 16)}" fill="#FFD0DC"/><path d="${tube([[WX + 150, y + 6], [WX + 150 - L * .5, y + 16], [WX + 150 - L, y + 2]], 20, 16, 16)}" fill="#FFB8CA"/>`; });
+  s += gs;
+  // "pull together" arrows on both sides of the cut
+  const ar = seg(t, 21.9, 22.2) * (1 - seg(t, 23.3, 23.6)); if (ar > 0) [-1, 1].forEach(sd => { const x = WX + sd * (300 - 60 * inOut(seg(t, 22.0, 23.2))), y = 610, k = backOut(seg(t, 21.9, 22.2), 2);
+    s += `<g transform="translate(${x} ${y}) scale(${sd * k} ${k})" opacity="${ar}"><path d="${tube([[60, 6], [-40, 6]], 16, 16, 6)}" fill="#3E0A28" opacity=".25"/><path d="M-70 6 L-20 -40 M-70 6 L-20 52" stroke="#3E0A28" stroke-opacity=".25" stroke-width="30" stroke-linecap="round"/><path d="${tube([[60, 0], [-40, 0]], 16, 16, 6)}" fill="#FFFFFF"/><path d="M-70 0 L-20 -46 M-70 0 L-20 46" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" fill="none"/></g>`; });
+  // platelets + fibrin
+  const pFade = 1 - seg(t, 22.0, 22.7);
+  if (pFade > 0) { let ps = ''; PLT.forEach((p, i) => { if (t < p.t0) return; const u = seg(t, p.t0, p.t0 + .55), e = easeOut(u), x = lerp(p.sx, p.x, e) + Math.sin(u * 9 + i) * 10 * (1 - u), y = lerp(VES + 40, p.y, e);
+      ps += platelet(x, y, 17, backOut(seg(t, p.t0 + .5, p.t0 + .75), 2), p.rot + (1 - e) * 200); });
+    FIBRIN.forEach((P, i) => { const g = inOut(seg(t, 8.8 + i * .2, 9.4 + i * .2)); if (g <= 0) return; const n = Math.max(2, Math.ceil(P.length * g)), Q = P.slice(0, n);
+      const last = Q[n - 1], prev = Q[n - 2], f = (P.length * g) - (n - 1); if (g < 1) Q[n - 1] = [lerp(prev[0], last[0], cl(f)), lerp(prev[1], last[1], cl(f))];
+      ps += `<path d="${tube(Q, 13, 13, 24)}" fill="#E8B84A"/><path d="${tube(Q.map(q => [q[0] - 1, q[1] - 4]), 5, 5, 24)}" fill="#FFF0B8"/>`; });
+    s += `<g opacity="${pFade}">${ps}</g>`; }
+  // scab (dried plug) on the surface while the new cells grow underneath
+  const sc = seg(t, 21.9, 22.5) * (1 - seg(t, 25.1, 25.6)); if (sc > 0) s += `<g transform="translate(${WX} ${SKIN_TOP - 6}) scale(${backOut(sc)})"><path d="M-150 20 C-130 -34 -40 -50 0 -48 C50 -50 130 -36 150 20 C80 30 -80 30 -150 20Z" fill="#6A1A2A"/><path d="M-110 -2 C-80 -30 -20 -38 10 -38 C-30 -24 -70 -16 -110 -2Z" fill="#8E2A3A"/><circle cx="60" cy="-22" r="10" fill="#4E1020"/></g>`;
+  return s; }
+
+// the skin cell at the edge of the cut that raises the alarm
+const HERO = (() => { let best = null; SKIN.forEach(c => { if (c.ri === 2 && c.x > WX + hw0(c.y) + c.w * .3 && (!best || c.x < best.x)) best = c; }); best.hero = true; return best; })();
+function heroCell(t) { const c = HERO; if (t < 9.4 || t > 12.5) return '';
+  const shout = pose(t, [[0, 0], [10.25, 1, .14, 2], [11.0, .2, .3, 0]]), lean = pose(t, [[0, 0], [9.9, -6, .25], [10.15, 6, .12, 2], [11.0, 0, .3]]);
+  const face = cface(0, -4, 36, { look: t < 10.1 ? pose(t, [[0, [0, 0]], [9.7, [-1, .3], .2], [9.95, [-.2, -.6], .18]]) : [0, -.2], open: shout * .9, mouth: 'wave', brow: t < 10.1 ? -16 : 10, eyeK: 1 + shout * .3, sweat: t < 10.2 ? seg(t, 9.6, 10.1) : 0 });
+  return `<g transform="translate(${c.x} ${c.y + 28}) rotate(${lean}) scale(${1 - shout * .06} ${1 + shout * .12}) translate(${-c.x} ${-c.y - 28})">${skinCell(c)}<g transform="translate(${c.x} ${c.y})">${face}</g></g>`; }
+function alarm(t) { let s = ''; [10.3, 10.5, 10.7, 10.9].forEach((t0, i) => { const p = seg(t, t0, t0 + 1.1); if (p <= 0 || p >= 1) return;
+  s += `<circle cx="${HERO.x}" cy="${HERO.y}" r="${easeOut(p) * 900}" fill="none" stroke="#FFE36A" stroke-width="${26 * (1 - p) + 4}" opacity="${(1 - p) * .9}"/>`; });
+  const p = seg(t, 10.3, 11.6); if (p > 0 && p < 1) { srand(31); for (let i = 0; i < 18; i++) { const a = rr(.3, 2.8), d = easeOut(p) * rr(200, 700); s += sparkle(HERO.x + Math.cos(a) * d, HERO.y + Math.sin(a) * d, 9, '#FFE36A', 1 - p); } }
+  return s; }
+
+function characters(t) { let s = '';
+  // neutrophils
+  const NS = NEU.map((n, i) => neuState(n, i, t));
+  // hunts
+  const H = [{ n: 0, b: 0, t0: 15.0 }, { n: 2, b: 2, t0: 15.9 }];
+  BAC.forEach((b, i) => { const p = bacPos(b, i, t); if (!p) return; const hunt = H.find(h => h.b === i); let [x, y, rot, sq] = p;
+    let o = { t, dir: b.dir, col: b.col, rot, sq, look: [0, 0], mouth: 'smile' };
+    if (t > b.tl) { o.look = pose(t, [[0, [0, .2]], [b.tl + .25, [-1, -.2], .18], [b.tl + .6, [1, -.2], .18], [b.tl + .95, [.3, .3], .2]]); o.mouth = t > b.tl + 1.0 ? 'grin' : 'smile'; o.happy = t > b.tl + 1.05 && t < 4.7 + i * .25; }
+    if (t > 6.5) { o.look = [Math.sin(t * .7 + i) * .4, .1]; o.mouth = 'grin'; o.happy = false; }
+    if (hunt) { const ns = NS[hunt.n], tc = hunt.t0 + .55; if (t > hunt.t0 - .5) { o.look = [-1, .2]; o.eyeK = 1.35; o.mouth = 'o'; o.open = .35; o.sweat = seg(t, hunt.t0 - .5, hunt.t0); x += inOut(seg(t, hunt.t0 - .2, tc)) * 60; }
+      if (t > tc) return; }
+    if (i === 1 && t > 17.2) { const tt = t; o.look = pose(tt, [[0, [0, .1]], [18.0, [-1, 0], .2], [18.55, [1, -.6], .16]]); o.eyeK = pose(tt, [[0, 1], [18.7, 1.45, .14, 2], [19.35, 1.15, .2]]);
+      o.mouth = tt < 18.6 ? 'smile' : tt < 19.3 ? 'o' : 'wave'; o.open = tt > 18.6 && tt < 19.3 ? .3 : 0; o.sweat = seg(tt, 18.8, 19.4); x += tt > 19.3 ? Math.sin(tt * 40) * 2 : 0;
+      if (tt > 19.95) return; }
+    s += bact(x, y, 30, o); });
+  // macrophage
+  if (t > 16.6) { const mx0 = pose(t, [[0, 1960], [16.7, 1700, .45, 1.2], [17.3, 1580, .4, 1.2]]), lean = pose(t, [[0, 0], [19.55, 10, .25, 0], [19.85, -16, .12, 1.8], [20.3, 0, .3]]);
+    const lunge = pose(t, [[0, 0], [19.85, 1, .14, 1.6], [20.6, .55, .35]]), B = bacPos(BAC[1], 1, 19.9);
+    const x = lerp(mx0, B[0] + 40, lunge), y = lerp(690, B[1] - 10, lunge), chew = t > 20.1 && t < 20.9 ? Math.sin((t - 20.1) * 22) * .08 : 0;
+    const sq = pose(t, [[0, 1], [19.55, .86, .25, 0], [19.85, 1.12, .14, 2], [20.15, 1, .2]]) + chew;
+    const o = { col: '#FF9A3D', acc: '#FFD15A', kind: 'macro', t, seed: 4, sq, rot: lean, wob: .07, arms: [[200 + Math.sin(t * 2) * 10, .5 + .2 * Math.sin(t * 3)], [140, .35 + .15 * Math.sin(t * 2.5 + 1)], [40, .3 + .1 * Math.sin(t * 2)], [-80, .4], [-30, .25]],
+      look: pose(t, [[0, [-.6, .2]], [18.3, [-.9, .5], .2], [20.6, [0, 0], .3]]), blink: Math.max(blinks(t, [], 2.9, .4), t > 18.85 && t < 19.3 ? Math.sin(Math.PI * seg(t, 18.85, 19.3)) * 1.3 : 0),
+      mouth: 'flat', open: pose(t, [[0, 0], [19.55, .9, .2, 0], [19.95, 0, .12, 0]]), happy: t > 20.6 && t < 21.6, cheek: t > 20.6, prey: t > 19.95 ? 1 - seg(t, 20.0, 21.6) * .8 : 0, preyY: 30 };
+    if (t > 20.6) o.mouth = 'smile';
+    s += cell(x, y, 115, o);
+    const bp = seg(t, 21.1, 21.7); if (bp > 0 && bp < 1) s += `<circle cx="${x - 70}" cy="${y - 150 - bp * 60}" r="${10 + bp * 22}" fill="#FFFFFF" opacity="${.6 * (1 - bp * bp)}"/><circle cx="${x - 78}" cy="${y - 158 - bp * 60}" r="${4 + bp * 6}" fill="#FFFFFF" opacity="${.8 * (1 - bp)}"/>`; }
+  NS.forEach((n, i) => { let { x, y, sq, look, brow, mouth } = n; let prey = 0; const hunt = H.find(h => h.n === i);
+    if (hunt && t > hunt.t0 - .3) { const b = BAC[hunt.b], tc = hunt.t0 + .55, bp = bacPos(b, hunt.b, tc), wind = seg(t, hunt.t0 - .3, hunt.t0), dash = inOut(seg(t, hunt.t0, tc));
+      x = lerp(x, bp[0] + 60, dash) - 30 * Math.sin(Math.PI * wind) * (1 - dash); y = lerp(y, bp[1] + 10, dash); sq = wind < 1 ? 1 - .2 * Math.sin(Math.PI * wind) : t < tc + .3 ? 1 + .2 * Math.sin(Math.PI * seg(t, tc, tc + .3)) : 1;
+      look = [-.8, -.2]; brow = 22; mouth = t > tc ? 'smile' : 'flat'; if (t > tc) { prey = 1 - seg(t, tc, tc + 2.5) * .8; brow = 0; }
+      if (t > tc + .1) { const g = inOut(seg(t, tc + .6, tc + 1.8)), T = [[1010, 900], [0, 0], [920, 800]][i]; x = lerp(x, T[0], g); y = lerp(y, T[1], g); } }
+    if (i === 1 && t > 16.4) { const g = inOut(seg(t, 16.4, 17.4)); x = lerp(x, 1060, g); y = lerp(y, 990, g); look = [-.5, 0]; }
+    if (t > 21.5) { look = [Math.sin(t) * .5, 0]; brow = 0; mouth = 'smile'; const g = inOut(seg(t, 21.5, 22.3)), T = [[1230, 930], [1120, 990], [1330, 990]][i]; x = lerp(x, T[0], g); y = lerp(y, T[1], g); }
+    s += cell(x, y, 56, { col: '#C7A6FF', acc: '#8A4BE0', kind: 'neutro', t, seed: 2 + i, sq, look, brow, mouth, blink: blinks(t, [], 2.4 + i * .3, i * .5), prey, preyY: -4 }); });
+  // burst on each catch
+  [[0, 15.55], [2, 16.45]].forEach(([bi, tc]) => { const bp = bacPos(BAC[bi], bi, tc); s += burst(bp[0] + 40, bp[1], seg(t, tc, tc + .5), '#FFFFFF', 8, 90); });
+  s += burst(1400, 680, seg(t, 19.95, 20.5), '#FFE36A', 10, 140);
+  return s; }
+
+
+// ================= THE ROOM (night, lamp light) =================
+const BOOKC = ['#FF6F91', '#FFC23A', '#2CC6B0', '#7FA0FF', '#FF8A3D', '#F4F0FF', '#B48CFF'];
+function room(t) { let s = ''; srand(404);
+  s += `<rect width="1920" height="850" fill="#4A3A9C"/>`; for (let x = 0; x < 1920; x += 120) s += `<rect x="${x + 60}" y="0" width="60" height="850" fill="#5243A8" opacity=".7"/>`;
+  s += glow(1640, 560, 760, '#FFC86A', .28);
+  // window: night sky, moon, city
+  const wx = 1150, wy = 130, ww = 430, wh = 420, wid = 'win';
+  s += `<path d="${rrect(wx - 26, wy - 20, ww + 52, wh + 52, 20)}" fill="#2A1E6A" opacity=".5"/><path d="${rrect(wx - 30, wy - 30, ww + 60, wh + 60, 20)}" fill="#E8DDFF"/>`;
+  const [sk, skd] = linGrad([[0, '#141048'], [1, '#4A3AA0']]); s += skd + `<clipPath id="${wid}"><path d="${rrect(wx, wy, ww, wh, 8)}"/></clipPath><g clip-path="url(#${wid})"><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="url(#${sk})"/>`;
+  s += stars(40, [wx, wy, wx + ww, wy + wh * .6]) + glow(wx + 320, wy + 100, 140, '#FFF2C8', .35) + `<circle cx="${wx + 320}" cy="${wy + 100}" r="42" fill="#FFF2C8"/><circle cx="${wx + 306}" cy="${wy + 90}" r="9" fill="#F2E2A8"/><circle cx="${wx + 334}" cy="${wy + 116}" r="6" fill="#F2E2A8"/>`;
+  [[0, 150, 70], [70, 220, 60], [130, 120, 80], [210, 260, 55], [265, 170, 75], [340, 230, 90]].forEach(([dx, h, w], i) => { const x = wx + dx, y = wy + wh - h;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${i % 2 ? '#2A2070' : '#221A5E'}"/>`; for (let yy = y + 18; yy < wy + wh - 10; yy += 30) for (let xx = x + 12; xx < x + w - 10; xx += 22) if (rnd() < .4) s += `<rect x="${xx}" y="${yy}" width="9" height="12" rx="2" fill="#FFD27A" opacity="${rr(.5, .95)}"/>`; });
+  s += `</g><rect x="${wx + ww / 2 - 9}" y="${wy}" width="18" height="${wh}" fill="#E8DDFF"/><rect x="${wx}" y="${wy + wh * .55}" width="${ww}" height="18" fill="#E8DDFF"/>`;
+  s += `<path d="${rrect(wx - 60, wy + wh + 24, ww + 120, 28, 12)}" fill="#F7F0FF"/><path d="${rrect(wx - 60, wy + wh + 44, ww + 120, 10, 5)}" fill="#C8B8F0"/>`;
+  s += `<path d="${rrect(wx + 40, wy + wh - 30, 56, 56, 14)}" fill="#FF8A3D"/><path d="${tube([[wx + 68, wy + wh - 26], [wx + 66, wy + wh - 90]], 16, 12, 8)}" fill="#3DB86A"/><path d="${tube([[wx + 68, wy + wh - 60], [wx + 92, wy + wh - 76], [wx + 92, wy + wh - 96]], 9, 7, 8)}" fill="#3DB86A"/>`;
+  // curtains
+  [[wx - 120, 1], [wx + ww + 30, -1]].forEach(([x, sd]) => { const sw = Math.sin(t * 1.2 + x) * 6; s += `<path d="M${x} ${wy - 60} L${x + 90} ${wy - 60} C${x + 80 + sw} ${wy + 200} ${x + 110 + sw} ${wy + 420} ${x + 100} ${wy + 640} L${x - 10} ${wy + 640} C${x + sw} ${wy + 420} ${x - 14} ${wy + 200} ${x} ${wy - 60}Z" fill="#FF6F91"/>`;
+    s += `<path d="${tube([[x + 30, wy - 50], [x + 34 + sw * .6, wy + 300], [x + 30, wy + 636]], 16, 18, 14)}" fill="#E0547A"/><path d="${tube([[x + 66, wy - 50], [x + 72 + sw, wy + 300], [x + 70, wy + 636]], 10, 12, 14)}" fill="#FF8FA8"/>`; });
+  s += `<path d="${rrect(wx - 150, wy - 72, ww + 300, 16, 8)}" fill="#2A1E6A"/>`;
+  // bookshelf
+  s += `<path d="${rrect(96, 168, 390, 650, 14)}" fill="#2A1E6A"/><path d="${rrect(110, 180, 362, 620, 8)}" fill="#33287E"/>`;
+  [330, 500, 670, 800].forEach(y => s += `<rect x="104" y="${y}" width="376" height="18" rx="6" fill="#4A3AA8"/><rect x="104" y="${y + 14}" width="376" height="6" fill="#221A5E"/>`);
+  [[180, 330], [350, 500], [520, 670]].forEach(([y0, y1], r) => { let x = 124; while (x < 450) { const w = rr(24, 40), h = rr(90, 140), c = BOOKC[Math.floor(rnd() * BOOKC.length)], tilt = rnd() < .12 ? 8 : 0;
+      if (r === 1 && x > 330 && x < 460) { x += 30; continue; }
+      s += `<g transform="rotate(${tilt} ${x} ${y1})"><rect x="${x}" y="${y1 - h}" width="${w}" height="${h}" rx="4" fill="${c}"/><rect x="${x + w * .62}" y="${y1 - h}" width="${w * .38}" height="${h}" rx="4" fill="${tone(c, -.14)}"/><rect x="${x + 4}" y="${y1 - h * .72}" width="${w - 8}" height="7" rx="3" fill="${tone(c, .16)}"/></g>`; x += w + 3; } });
+  s += castC(410, 460, 34, .25) + sball(410, 460, 34, '#3E7BFF', { sh: .2 }) + `<path d="${scallop(400, 450, 16, 12, 6, .2, 0, 3)}" fill="#3DD08A"/><path d="${scallop(424, 474, 10, 8, 6, .2, 0, 4)}" fill="#3DD08A"/><rect x="404" y="494" width="12" height="8" fill="#FFC23A"/>`;
+  s += `<path d="M230 168 L300 168 L292 112 L238 112Z" fill="#FF8A3D"/><path d="M262 168 L300 168 L292 112 L268 112Z" fill="#E0702A"/>` + broadPlant(265, 116, 110, '#3DB86A', 6, 150);
+  // poster: a cell diagram (fits the story)
+  s += `<path d="${rrect(546, 236, 220, 270, 10)}" fill="#2A1E6A" opacity=".5"/><path d="${rrect(540, 228, 220, 270, 10)}" fill="#F4F0FF"/><path d="${rrect(556, 244, 188, 238, 6)}" fill="#1E1A5A"/>`;
+  s += `<circle cx="650" cy="350" r="70" fill="#2CC6B0"/><circle cx="640" cy="340" r="56" fill="#4FE0C8"/><circle cx="660" cy="362" r="26" fill="#8A55E8"/><circle cx="654" cy="356" r="10" fill="#B48CFF"/>`;
+  [[600, 320], [700, 330], [620, 400], [690, 392]].forEach(([x, y]) => s += `<circle cx="${x}" cy="${y}" r="7" fill="#FFC23A"/>`);
+  s += `<rect x="580" y="440" width="140" height="10" rx="5" fill="#7FA0FF"/><rect x="600" y="458" width="100" height="8" rx="4" fill="#4A5AB8"/>`;
+  // floor, rug
+  s += `<rect y="820" width="1920" height="30" fill="#2E2478"/><rect y="846" width="1920" height="240" fill="#33287E"/>`;
+  for (let r = 0; r < 4; r++) for (let x = -(r % 2) * 160; x < 1920; x += 320) s += `<rect x="${x + 4}" y="${850 + r * 60}" width="312" height="56" rx="6" fill="${(x / 320 + r) % 2 ? '#3A2E8A' : '#372B84'}"/>`;
+  s += `<path d="M${wx - 40} 860 L${wx + ww + 40} 860 L${wx + ww + 300} 1080 L${wx - 300} 1080Z" fill="#B8C8FF" opacity=".08" filter="url(#b14)"/>`;
+  s += `<ellipse cx="770" cy="1012" rx="350" ry="62" fill="#C24A7A"/><ellipse cx="770" cy="1004" rx="340" ry="58" fill="#FF6F91"/><ellipse cx="770" cy="1004" rx="270" ry="44" fill="none" stroke="#FFC23A" stroke-width="10"/><ellipse cx="770" cy="1004" rx="190" ry="30" fill="#FF8FA8"/>`;
+  // desk with lamp, books, mug, homework
+  const dy = 650; s += `<rect x="1120" y="${dy + 30}" width="30" height="340" fill="#4A5AB8"/><rect x="1770" y="${dy + 30}" width="30" height="340" fill="#4A5AB8"/>`;
+  s += `<path d="${rrect(1560, dy + 30, 220, 200, 8)}" fill="#5A6CD0"/><path d="${rrect(1576, dy + 50, 188, 70, 8)}" fill="#6A7CE0"/><path d="${rrect(1576, dy + 136, 188, 76, 8)}" fill="#6A7CE0"/><rect x="1650" y="${dy + 80}" width="40" height="10" rx="5" fill="#FFC23A"/><rect x="1650" y="${dy + 170}" width="40" height="10" rx="5" fill="#FFC23A"/>`;
+  s += `<path d="${rrect(1090, dy, 740, 38, 12)}" fill="#7FA0FF"/><path d="${rrect(1090, dy + 24, 740, 14, 7)}" fill="#5A70D8"/>`;
+  s += `<g opacity=".55">${pool(1560, dy + 4, 260, 14, ['#9AB4FF', '#B8CAFF', '#D8E2FF'])}</g>`;
+  s += `<path d="M1478 ${dy - 120} L1560 ${dy - 120} L1680 ${dy} L1380 ${dy}Z" fill="#FFE08A" opacity=".18" filter="url(#b8)"/>`;
+  s += `<ellipse cx="1700" cy="${dy - 4}" rx="56" ry="12" fill="#2A1E6A"/>` + limb(1700, dy - 10, 1660, dy - 170, 9, 8, '#2A1E6A') + limb(1660, dy - 170, 1540, dy - 150, 8, 8, '#2A1E6A');
+  s += `<g transform="rotate(28 1530 ${dy - 150})"><path d="M1490 ${dy - 150} L1570 ${dy - 150} L1556 ${dy - 186} L1504 ${dy - 186}Z" fill="#FF6F91"/><ellipse cx="1530" cy="${dy - 150}" rx="40" ry="10" fill="#FFF2C8"/></g>` + glow(1520, dy - 130, 120, '#FFE8A0', .55);
+  [[1180, '#FFC23A', 0], [1176, '#2CC6B0', 1], [1186, '#FF6F91', 2]].forEach(([x, c, i]) => s += `<path d="${rrect(x, dy - 30 - i * 28, 150, 28, 6)}" fill="${c}"/><rect x="${x + 6}" y="${dy - 26 - i * 28}" width="138" height="8" rx="4" fill="#F4F0FF" opacity=".8"/>`);
+  s += `<path d="${rrect(1390, dy - 70, 60, 70, 12)}" fill="#F4F0FF"/><path d="${rrect(1424, dy - 70, 26, 70, 10)}" fill="#D8D0F0"/><path d="M1450 ${dy - 52} q30 0 30 18 q0 18 -30 18" stroke="#F4F0FF" stroke-width="10" fill="none"/>`;
+  for (let i = 0; i < 2; i++) { const ph = (t * .5 + i * .5) % 1; s += `<path d="${tube([[1410 + i * 18, dy - 78 - ph * 60], [1420 + i * 18 + Math.sin(t * 2 + i) * 8, dy - 110 - ph * 60], [1412 + i * 18, dy - 140 - ph * 60]], 6, 3, 10)}" fill="#F4F0FF" opacity="${.5 * Math.sin(ph * Math.PI)}"/>`; }
+  s += `<g transform="rotate(-6 1610 ${dy - 6})"><rect x="1540" y="${dy - 12}" width="150" height="10" rx="3" fill="#FBF8F1"/></g>`;
+  // framing plant, front right
+  s += `<g filter="url(#b4)">${broadPlant(1880, 1090, 330, '#2E9A5A', 7, 120)}</g>`;
+  s += motes(t, 24, '#FFE8A0', 21, [1200, 300, 1900, 800], 6);
+  return s; }
+
+// ================= THE HAND (close-up) =================
+const SKC = '#C98A64';
+function hand(cut, drop, plaster = 0, cut2 = 0) { const sk = SKC, sd = tone(sk, -.13), sl = '#FFC23A'; let s = '';
+  // Built from the reference's hand rules: one chunky silhouette in 2 tones, no nails/knuckles/creases/highlight strips,
+  // one fat thumb lobe over the palm, hand comes straight out of the sleeve (no wrist, no cuff band).
+  const palm = smoothClosed([[-70, -52], [0, -64], [80, -58], [136, -24], [142, 50], [110, 108], [30, 122], [-40, 112], [-76, 70], [-84, 0]]), id = uid('hd');
+  const finger = `<path d="M-50 -56 L-268 -52 A34 34 0 0 0 -268 16 L-50 12Z"/><circle cx="-268" cy="-18" r="34"/>`;
+  s += `<path d="${palm}" fill="${sk}"/><clipPath id="${id}"><path d="${palm}"/></clipPath><g clip-path="url(#${id})"><path d="M-120 60 C-20 70 80 76 160 60 L160 160 L-120 160Z" fill="${sd}"/></g>`;
+  // curled fingers: three short fat round-ended tubes whose ends stick out past the palm, a shadow tone just under each
+  [[-40, 98, -86, 98, 26], [-44, 58, -108, 56, 30], [-46, 22, -114, 20, 30]].forEach(([x1, y1, x2, y2, r]) => s += limb(x1, y1 + 8, x2, y2 + 8, r, r, sd) + limb(x1, y1, x2, y2, r, r, sk));
+  // pointing finger (one tube) with a soft shadow on its lower edge
+  s += `<g fill="${sk}">${finger}</g>`;
+  // thumb: one fat lobe along the top of the pointer's base, shadow under it
+  s += limb(70, -40, -96, -30, 30, 25, sd) + limb(70, -47, -96, -37, 30, 25, sk);
+  // sleeve: soft tapered tube, curved open end over the back of the hand, 2 tones + one broad light zone
+  s += `<path d="M120 -88 C84 -40 84 64 122 114 L2400 340 L2400 60Z" fill="${sl}"/><path d="M98 72 C104 92 112 104 122 114 L2400 340 L2400 270Z" fill="${tone(sl, -.12)}"/><path d="M112 -70 C104 -60 100 -50 98 -40 L2400 110 L2400 74Z" fill="${tone(sl, .1)}" opacity=".8"/>`;
+  if (plaster > 0) s += `<g transform="translate(-226 -18) rotate(-4) scale(${plaster * 1.15})"><path d="${rrect(-24, -40, 48, 80, 13)}" fill="#E8B880"/><path d="${rrect(-24, -42, 48, 78, 13)}" fill="#FFE6BE"/><path d="${rrect(-13, -22, 26, 42, 8)}" fill="#F2C48E"/>${[[-15, -31], [15, -31], [-15, 27], [15, 27]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#D89A60"/>`).join('')}</g>`;
+  if (cut > 0) { const L = 56 * cut; s += `<path d="M${-262} ${12} L${-262 + L} ${14}" stroke="#B0182E" stroke-width="14" stroke-linecap="round"/><path d="M${-260} ${10} L${-262 + L * .8} ${12}" stroke="#E8384F" stroke-width="5" stroke-linecap="round"/>`; }
+  if (drop > 0) { const r = 22 * drop, x = -234, y = 16 + r * .9; s += `<path d="M${x} ${y - r * 1.9} C${x + r} ${y - r * .4} ${x + r} ${y + r} ${x} ${y + r} C${x - r} ${y + r} ${x - r} ${y - r * .4} ${x} ${y - r * 1.9}Z" fill="#D0243C"/><circle cx="${x - r * .35}" cy="${y + r * .1}" r="${r * .28}" fill="#FF8A9A"/>`; }
+  return s; }
+const CUTL = [-232, 12];
+function handPose(t) { const x = 1420 - 600 * inOut(seg(t, .05, .92)), lift = pose(t, [[0, 0], [.92, -120, .16, 2.2], [1.6, -100, .4, 0]]), rot = pose(t, [[0, 0], [.92, 10, .16, 2], [1.6, 8, .4, 0]]) + (t > 1 && t < 1.5 ? Math.sin(t * 60) * 1.2 * (1.5 - t) : 0);
+  return [x, 460 + lift, rot]; }
+function cutWorld(t) { const [x, y, r] = handPose(t), a = r * Math.PI / 180; return [x + CUTL[0] * Math.cos(a) - CUTL[1] * Math.sin(a), y + CUTL[0] * Math.sin(a) + CUTL[1] * Math.cos(a)]; }
+function deskBack(t, fl = 0) { let s = '';
+  s += `<g filter="url(#b8)" transform="translate(-1930 -720) scale(2.2)">${room(t)}</g><rect width="1920" height="330" fill="#1A1450" opacity=".15"/>`;
+  s += `<rect y="330" width="1920" height="760" fill="#7FA0FF"/><rect y="330" width="1920" height="16" fill="#9AB4FF"/>` + `<g opacity=".5">${pool(1300, 560, 900, 260, ['#8EACFF', '#9CB8FF', '#ACC4FF'])}</g>`;
+  s += `<g transform="rotate(${fl} 720 1100)"><path d="${rrect(250, 484, 940, 760, 6)}" fill="#3A4AA8" opacity=".35"/><path d="${rrect(240, 470, 940, 760, 6)}" fill="#FBF8F1"/><rect x="240" y="466" width="940" height="10" rx="3" fill="#FFFFFF"/><rect x="240" y="476" width="940" height="5" fill="#E4E0D4"/>`;
+  for (let y = 570; y < 1100; y += 56) s += `<rect x="240" y="${y}" width="940" height="4" fill="#C8DCF5"/>`; s += `<rect x="330" y="470" width="4" height="760" fill="#FF9AB0"/>`;
+  [[360, 560, 380], [360, 616, 300], [360, 672, 420], [360, 728, 200]].forEach(([x, y, w]) => { let px = x; while (px < x + w) { const ww = 30 + ((px * 7) % 50); s += `<path d="${tube([[px, y], [px + ww * .5, y - 8], [px + ww, y]], 5, 5, 8)}" fill="#6A7AB8"/>`; px += ww + 16; } });
+  s += `</g>`;
+  return s + `<g transform="rotate(-24 420 980)"><rect x="300" y="960" width="320" height="40" rx="8" fill="#FFC23A"/><rect x="300" y="960" width="320" height="14" rx="7" fill="#FFD86A"/><rect x="580" y="960" width="44" height="40" rx="8" fill="#FF6F91"/><path d="M300 960 L240 980 L300 1000Z" fill="#F2D2A8"/><path d="M262 973 L240 980 L262 987Z" fill="#3A2A5A"/></g>`; }
+function deskShot(t) { const fl = t > .92 ? Math.sin((t - .92) * 30) * 1.4 * Math.max(0, 1 - (t - .92) * 2) : 0; let s = deskBack(t, fl);
+  const ct = cl((t - .92) / .1), dr = easeOut(seg(t, 1.05, 1.7));
+  const [hx, hy, hr] = handPose(t); s += `<ellipse cx="${hx - 60}" cy="${hy + 150 - (hy - 452) * .3}" rx="260" ry="40" fill="#3A4AA8" opacity="${.25 + (hy - 452) / 1200}" filter="url(#b14)"/>`;
+  s += `<g transform="translate(${hx} ${hy}) rotate(${hr})">${hand(ct, dr)}</g>`;
+  const [cx, cy] = cutWorld(.93); const g = seg(t, .9, 1.25); if (g > 0 && g < 1) s += `<path d="M${cx - 160 + g * 320} 470 L${cx - 100 + g * 320} 470" stroke="#FFFFFF" stroke-width="${10 * (1 - g)}" stroke-linecap="round"/>`;
+  const [wx, wy] = cutWorld(t); s += burst(wx, wy, seg(t, .94, 1.45), '#FFFFFF', 10, 120);
+  const ex = seg(t, .95, 1.1); if (ex > 0) { const sc = backOut(ex, 2) * (1 - seg(t, 1.7, 1.9)); s += `<g transform="translate(${wx - 170} ${wy - 40}) scale(${sc}) rotate(-18)"><path d="${rrect(-16, -64, 32, 86, 16)}" fill="#FF3D7A"/><circle cy="48" r="17" fill="#FF3D7A"/></g>`; }
+  return s; }
+
+// ================= ENDING: same desk, the plaster peels off and the skin underneath is healed. Cut to title. =================
+const CATCH2 = 30.45; // title cut (visual time)
+const PEEL = 27.7;
+function handPoseEnd(t) { const lift = pose(t, [[0, -110], [26.9, -40, .45, 0], [29.3, -55, .3]]), rot = pose(t, [[0, 8], [26.9, 4, .45, 0], [29.3, -4, .3]]) + Math.sin(t * 2) * .6;
+  return [1000, 460 + lift + Math.sin(t * 1.6) * 3, rot]; }
+function deskEnd(t) { let s = deskBack(t, 0); const [hx, hy, hr] = handPoseEnd(t), a = hr * Math.PI / 180, W = (u, v) => [hx + u * Math.cos(a) - v * Math.sin(a), hy + u * Math.sin(a) + v * Math.cos(a)];
+  s += `<ellipse cx="${hx - 60}" cy="${hy + 150 - (hy - 452) * .3}" rx="260" ry="40" fill="#3A4AA8" opacity="${.25 + (hy - 452) / 1200}" filter="url(#b14)"/>`;
+  const p1 = seg(t, PEEL, PEEL + .5), p2 = seg(t, PEEL + .5, PEEL + 1.3), healed = t > PEEL + .45;
+  s += `<g transform="translate(${hx} ${hy}) rotate(${hr})">${hand(0, 0, 0, 0)}${healed ? `<path d="M-262 12 L-208 14" stroke="#E0A888" stroke-width="7" stroke-linecap="round" opacity="${1 - seg(t, PEEL + .6, PEEL + 1.8) * .7}"/>` : ''}</g>`;
+  // the plaster: stuck on, peels up from its left end, then flies off
+  if (p2 < 1) { const [px, py] = W(-226, -18), lift = backOut(p1, 1.4), fly = easeOut(p2);
+    const pl = `<path d="${rrect(-24, -40, 48, 80, 13)}" fill="#E8B880"/><path d="${rrect(-24, -42, 48, 78, 13)}" fill="#FFE6BE"/><path d="${rrect(-13, -22, 26, 42, 8)}" fill="#F2C48E"/>${[[-15, -31], [15, -31], [-15, 27], [15, 27]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#D89A60"/>`).join('')}`;
+    s += `<g transform="translate(${px + fly * 260} ${py - fly * 420}) rotate(${hr - 6 - lift * 55 - fly * 220}) scale(${1.15 * (1 + fly * .5)})" opacity="${1 - p2 * p2}"><g transform="translate(-26 0) rotate(${lift * -35}) translate(26 0)">${pl}</g></g>`; }
+  const [cx, cy] = W(-234, 14); s += burst(cx, cy, seg(t, PEEL + .5, PEEL + 1.2), '#FFF6C8', 8, 110);
+  if (t > PEEL + .5) s += sparkle(cx + 40, cy - 50, 22 * Math.sin(Math.PI * seg(t, PEEL + .55, PEEL + 1.3)), '#FFFFFF', .9) + sparkle(cx - 50, cy - 20, 14 * Math.sin(Math.PI * seg(t, PEEL + .7, PEEL + 1.4)), '#FFFFFF', .9);
+  return s; }
+function titleCard(t) { const [g, gd] = radGrad([[0, '#3A2C8C'], [1, '#140E3A']], .5, .5, .8); let s = gd + `<rect width="1920" height="1080" fill="url(#${g})"/>` + motes(t, 50, '#B8A8FF', 44, [0, 0, 1920, 1080], 8);
+  const tp = seg(t, CATCH2 + .05, CATCH2 + .4); s += `<g transform="translate(960 560) scale(${backOut(tp, 1.8)})"><text text-anchor="middle" font-family="Nunito" font-weight="900" font-size="96" fill="#0A0620" opacity=".5" transform="translate(5 8)">Your body fixes this every day.</text><text text-anchor="middle" font-family="Nunito" font-weight="900" font-size="96" fill="#FFF6E0">Your body fixes this every day.</text></g>`;
+  const pp = 0; if (pp > 0) s += `<g transform="translate(960 700) rotate(-18) scale(${backOut(pp, 2)})"><path d="${rrect(-90, -30, 180, 60, 30)}" fill="#E0A870"/><path d="${rrect(-90, -32, 180, 58, 29)}" fill="#F7CE98"/><path d="${rrect(-30, -20, 60, 36, 10)}" fill="#E8B57E"/>${[[-62, -12], [-62, 8], [62, -12], [62, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#D89A60"/>`).join('')}</g>`;
+  return s; }
+
+// ================= TIME WARP: real (voice) time -> visual beat time =================
+const WARP = [[0, 0], [1.0, .92], [3.3, 2.5], [7.6, 6.0], [11.5, 9.6], [13.6, 11.3], [17.6, 15.0], [19.9, 17.2], [22.4, 19.5], [25.3, 21.6], [30.2, 25.6], [36.6, 32.0]];
+const warp = r => { for (let i = 1; i < WARP.length; i++) if (r <= WARP[i][0]) { const [a0, b0] = WARP[i - 1], [a1, b1] = WARP[i]; return b0 + (b1 - b0) * (r - a0) / (a1 - a0); } return WARP[WARP.length - 1][1]; };
+window.DURATION = 36.4;
+window.seek = async (tr) => { _gid = 0; let s = BASE_DEFS; const t = warp(tr);
+  const [cx, cy, z] = camAt(t), W = `<g transform="translate(960 540) scale(${z}) translate(${-cx} ${-cy})">${world(t)}${heroCell(t)}${characters(t)}${alarm(t)}</g>`;
+  if (t < 2.6) { const [hx, hy] = cutWorld(Math.min(t, 1.6)), push = inOut(seg(t, 1.25, 2.4)), k = 1 + push * 1.8;
+    s += `<g transform="translate(${hx} ${hy}) scale(${k}) translate(${-hx} ${-hy})">${deskShot(t)}</g>`;
+    const p = seg(t, 1.9, 2.55); s += irisOpen(p, hx + (960 - hx) * inOut(p), hy + (540 - hy) * inOut(p), W, 'a'); }
+  else if (t < 25.7) s += W;
+  else if (t < CATCH2) { s += W; s += irisOpen(seg(t, 25.7, 26.35), 960, 300, deskEnd(t), 'b'); }
+  else s += titleCard(t);
+  const pl = seg(t, 7.0, 7.3) * (1 - seg(t, 9.6, 9.8)); if (pl > 0) s += pill(pl, 1460, 380, 'platelets', '#FF8A3D');
+  const nl = seg(t, 13.6, 13.9) * (1 - seg(t, 15.0, 15.2)); if (nl > 0) s += pill(nl, 1320, 300, 'white blood cells', '#8A55E8');
+  const ml = seg(t, 17.9, 18.2) * (1 - seg(t, 19.4, 19.6)); if (ml > 0) s += pill(ml, 1300, 200, 'macrophage', '#FF3D7A');
+  document.getElementById('s').innerHTML = s; await document.fonts.ready; };
+</script></body></html>

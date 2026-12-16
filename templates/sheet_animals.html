@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/animals.js"></script>
+<script>
+// 100 animals: species presets (each built by the shared animal builder) x colour variants. 5 sheets x 20.
+const Q = (name, o) => ({ name, f: quadruped, o }), Ca = (name, o) => ({ name, f: canine, o }), Gi = (name, o) => ({ name, f: giraffe, o }), El = (name, o) => ({ name, f: elephant, o }), Mo = (name, o) => ({ name, f: mouse, o }), Rc = (name, o) => ({ name, f: raccoon, o }), Tu = (name, o) => ({ name, f: toucan, o }), Fl = (name, o) => ({ name, f: flamingo, o }), Bd = (name, o) => ({ name, f: bird, o }), Fi = (name, o) => ({ name, f: fish, o }),
+      Th = (name, o) => ({ name, f: theropod, o }), Li = (name, o) => ({ name, f: lizard, o }), Bu = (name, o) => ({ name, f: bug, o });
+const SPECIES = [
+  Ca('Fox', { col: '#FF7A2E', light: '#FFA45A', dark: '#D9502A', muzzle: '#FFE7B8', saddle: false, tip: '#FFF4E8', eye: 'lid' }),
+  Q('Cat', { col: '#8A55E8', ears: 'pointy', tail: 'long', marks: 'stripes', markCol: '#A47CFF', snout: .5, leg: 56, bodyW: 140, bodyH: 54, headR: 32 }),
+  Ca('Dog', { col: '#FFC23A', light: '#FFE07A', dark: '#FF8A2E', tongue: 1 }),
+  Q('Deer', { col: '#D9805C', ears: 'pointy', antlers: '#FFE7B8', tail: 'short', tip: '#F4F0FF', marks: 'spots', markCol: '#F6C3A0', leg: 110, legW: 9, bodyW: 160, bodyH: 60, neck: 50 }),
+  Q('Bear', { col: '#8A5A3A', ears: 'round', tail: 'short', snout: .7, muzzle: '#C8946E', leg: 60, legW: 22, bodyW: 200, bodyH: 110, headR: 42 }),
+  Q('Lion', { col: '#F2B24E', ears: 'round', tail: 'tuft', tip: '#8A4E2E', mane: '#C2602A', snout: .7, muzzle: '#FFE0A0', leg: 80, legW: 15, bodyW: 190, bodyH: 76, headR: 36 }),
+  Q('Zebra', { col: '#F4F0FF', ears: 'pointy', tail: 'tuft', tip: '#1A1440', marks: 'stripes', markCol: '#1A1440', snout: 1.2, muzzle: '#2A2A3A', leg: 110, legW: 11, neck: 50 }),
+  Gi('Giraffe', { col: '#FBAE3C' }),
+  Q('Rhino', { col: '#7A7EA8', ears: 'pointy', horn: 1, tail: 'tuft', snout: 1.0, leg: 66, legW: 20, bodyW: 230, bodyH: 100, headR: 40 }),
+  Q('Pig', { col: '#FF9EB5', ears: 'pointy', tail: 'short', tip: '#FF7FA0', snout: .4, muzzle: '#FFC2D2', nose: '#E0607E', leg: 46, legW: 16, bodyW: 170, bodyH: 84, eye: 'crescent' }),
+  Q('Cow', { col: '#F4F0FF', ears: 'round', horns: '#FFE7B8', tail: 'tuft', marks: 'patches', markCol: '#2A1E3A', snout: .8, muzzle: '#FFB0C8', leg: 80, legW: 16, bodyW: 210, bodyH: 90, eye: 'heavy' }),
+  Q('Rabbit', { col: '#C9C6E8', ears: 'long', tail: 'short', tip: '#F4F0FF', snout: .3, leg: 22, legW: 14, bodyW: 110, bodyH: 84, headR: 34, eye: 'crescent' }),
+  El('Elephant', { col: '#3399FF' }),
+  Q('Tiger', { col: '#FF8A2E', ears: 'round', tail: 'long', marks: 'stripes', markCol: '#2A1238', snout: .7, muzzle: '#FFE7B8', leg: 76, legW: 14, bodyW: 210, bodyH: 74, headR: 36 }),
+  Q('Camel', { col: '#D9A35C', ears: 'round', tail: 'tuft', hump: 1, snout: 1.0, leg: 130, legW: 11, bodyW: 180, bodyH: 70, neck: 70 }),
+  Mo('Mouse', { col: '#D08CFF' }),
+  Bd('Parrot', { col: '#2FC96A', wing: '#3E7BFF', tail: '#FF5A6B', accent: '#FFC23A', belly: '#FFE04A', beak: '#2A1E3A', crest: '#FF5A6B', r: 54, legL: 36 }),
+  Bd('Owl', { col: '#8A5A3A', wing: '#5A3A2A', belly: '#F2D2A0', beak: '#FFB03A', iris: '#FFC24A', r: 64, legL: 22 }),
+  Fl('Flamingo', { col: '#E85E6E' }),
+  Tu('Toucan', { col: '#1E1E5A' }),
+  Bd('Chicken', { col: '#F4F0FF', wing: '#E0DCF0', belly: '#FFFFFF', crest: '#FF3D5E', beak: '#FFB03A', r: 58, legL: 40 }),
+  Rc('Raccoon', { col: '#24106A' }),
+  Bd('Penguin', { col: '#1A1440', wing: '#0E0A2A', belly: '#F4F0FF', beak: '#FFB03A', legCol: '#FFB03A', r: 62, legL: 14 }),
+  Bd('Peacock', { col: '#1E6AD8', wing: '#2FC96A', tail: '#2CA680', accent: '#FFC23A', belly: '#3E8BFF', crest: '#2ED3E6', beak: '#C9C6E8', r: 52, legL: 44 }),
+  Fi('Clownfish', { col: '#FF8A2E', stripes: '#F4F0FF', fin: '#E0602A', belly: '#FFA24A' }),
+  Fi('Tuna', { col: '#2A4AA8', belly: '#C9D2FF', fin: '#1E3A88', w: 190, h: 64 }),
+  Fi('Angelfish', { col: '#FFD23F', stripes: '#2A1E5C', fin: '#FFB03A', w: 120, h: 110 }),
+  Fi('Pufferfish', { col: '#F2D27A', spots: '#8A6A3A', belly: '#FFF4D0', w: 120, h: 100 }),
+  Fi('Shark', { col: '#6A7AA8', belly: '#E8ECFF', fin: '#4A5A88', w: 230, h: 70 }),
+  Fi('Koi', { col: '#F4F0FF', spots: '#FF5A2E', fin: '#FFD0C0', belly: '#FFFFFF', w: 170, h: 66 }),
+  Th('T. rex', { col: '#7A3FD8', marks: 'spots', markCol: '#2ED3E6', crest: '#FFC23A' }),
+  Th('Raptor', { col: '#2CA680', marks: 'stripes', markCol: '#1E7A5E', crest: '#FF5A6B', iris: '#FF8A3D' }),
+  Th('Allosaurus', { col: '#C2452E', marks: 'stripes', markCol: '#8A2A1E', iris: '#FFE04A', nose: '#FFC23A' }),
+  Li('Gecko', { col: '#3DD08A', marks: 'spots', markCol: '#FF8A3D' }),
+  Li('Turtle', { col: '#6AB84E', shell: '#2A7A4A' }),
+  Li('Iguana', { col: '#2CA6B0', marks: 'stripes', markCol: '#1E7A86', iris: '#FF8A3D' }),
+  Bu('Ladybug', { col: '#FF3D5E', dots: '#1A1440' }),
+  Bu('Butterfly', { col: '#2A1E5C', wings: '#FF8A2E', wingSpots: '#2A1E5C' }),
+  Bu('Bee', { col: '#FFC23A', bands: '#1A1440', wings: '#C9F0FF' }),
+  Bu('Beetle', { col: '#1E6AD8', bands: '#3E8BFF' }),
+];
+// colour variants keep the design rules: same species, shifted hue families
+const VARIANTS = [c => c, c => mix(c, '#8A55E8', .35), c => mix(c, '#2CC6B0', .35)];
+const LIST = []; for (let v = 0; LIST.length < 100; v++) for (const sp of SPECIES) { if (LIST.length >= 100) break;
+  const o = { ...sp.o, seed: 50 + LIST.length }; if (v > 0) { o.col = VARIANTS[v % 3](o.col); if (o.markCol) o.markCol = VARIANTS[v % 3](o.markCol); }
+  LIST.push({ name: sp.name + (v ? ` ${['', 'II', 'III'][v % 3] || v}` : ''), f: sp.f, o }); }
+const BG = [['#1E1868', '#3A2A9A'], ['#0E3A5A', '#1E7A8A'], ['#3A1A5A', '#7A2A8A'], ['#1A4A3A', '#2A8A5A'], ['#5A2A1A', '#A8502A']];
+window.DURATION = 5;
+window.seek = async (t) => { _gid = 0; const sheet = Math.floor(t); let s = BASE_DEFS;
+  for (let i = 0; i < 20; i++) { const k = sheet * 20 + i, a = LIST[k]; if (!a) break;
+    const col = i % 5, row = Math.floor(i / 5), x0 = col * 384, y0 = row * 270, id = `a${k}`, bg = BG[k % BG.length];
+    const [g, gd] = linGrad([[0, bg[0]], [1, bg[1]]]);
+    const isFish = a.f === fish, sc = a.f === bird ? .9 : a.f === bug ? 1.1 : a.f === theropod ? .8 : .78;
+    s += `<g transform="translate(${x0} ${y0})"><clipPath id="c${id}"><rect width="380" height="266" rx="10"/></clipPath><g clip-path="url(#c${id})">${gd}<rect width="380" height="266" fill="url(#${g})"/>`
+       + (isFish ? `<rect width="380" height="266" fill="#1E8AB8" opacity=".35"/>` : `<ellipse cx="190" cy="236" rx="170" ry="30" fill="#000" opacity=".16"/>`)
+       + `<g class="fit" data-fish="${isFish ? 1 : 0}">${a.f(a.o, id)}</g>`
+       + `<text x="14" y="30" font-family="Nunito" font-weight="800" font-size="20" fill="#FFFFFF" opacity=".85">${a.name}</text></g></g>`; }
+  document.getElementById('s').innerHTML = s;
+  // auto-fit each animal inside its tile (measure, then scale + centre on the ground line)
+  document.querySelectorAll('g.fit').forEach(g => { const b = g.getBBox(), sc = Math.min(300 / b.width, 186 / b.height, 1.15);
+    const fishy = g.dataset.fish === '1', cx = 190 - (b.x + b.width / 2) * sc, cy = (fishy ? 150 : 232) - (fishy ? (b.y + b.height / 2) : (b.y + b.height)) * sc;
+    g.setAttribute('transform', `translate(${cx} ${cy}) scale(${sc})`); });
+  await document.fonts.ready; };
+seek(0);
+</script></body></html>

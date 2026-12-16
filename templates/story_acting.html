@@ -1,0 +1,253 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/env.js"></script><script src="../engine/animals.js"></script><script src="../engine/jungle.js"></script><script src="../engine/motion.js"></script>
+<script>
+// "The Toucan Who Planted a Forest" — 30 s story test.
+// 0-7.5   S1 jungle: a fig hangs on a vine; the toucan leans in and gulps it (pop + sparkles)
+// 7-14.5  S2 flight over the canopy at sunset (parallax, flapping, speed lines, birds); the seed drops with a glowing trail
+// 14-21.5 S3 underground cut-away: rain falls, water seeps down, the seed cracks, roots dig, a sprout bursts up
+// 21-27   S4 time-lapse: days and nights fly by, the sapling becomes a fig tree, figs pop, the raccoon arrives
+// 27-30   S5 pull-back: a whole forest of fig trees, toucans overhead. Title.
+window.DURATION = 30;
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = t => { t = cl(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = t => 1 - Math.pow(1 - cl(t), 3);
+const back = t => { t = cl(t); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mixc = (a, b, t) => mix(a, b, cl(t));
+const caption = (txt, a) => a <= 0 ? '' : `<g opacity="${a}" transform="translate(0 ${(1 - a) * 16})"><rect x="${960 - txt.length * 14.5 - 30}" y="934" width="${txt.length * 29 + 60}" height="78" rx="39" fill="#120C34" opacity=".75"/>
+  <text x="960" y="988" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="44" fill="#FFF6E0">${txt}</text></g>`;
+const capA = (t, a, b) => Math.min(seg(t, a, a + .35), 1 - seg(t, b - .35, b));
+// ---------- effects ----------
+const rays = (x, y, n, len, col, a, rot = 0) => `<g opacity="${a}" filter="url(#b14)">${Array.from({ length: n }, (_, i) => { const ang = (rot + i * 360 / n) * Math.PI / 180, w = .09;
+  return `<path d="M${x} ${y} L${x + Math.cos(ang - w) * len} ${y + Math.sin(ang - w) * len} L${x + Math.cos(ang + w) * len} ${y + Math.sin(ang + w) * len}Z" fill="${col}"/>`; }).join('')}</g>`;
+const shafts = (t, col, a) => `<g opacity="${a}" filter="url(#b22)">${[[300, 260], [760, 200], [1260, 280], [1640, 180]].map(([x, w], i) => `<path d="M${x} -40 L${x + w} -40 L${x + w - 520} 1100 L${x - 520} 1100Z" fill="${col}" opacity="${.5 + .5 * Math.sin(t * .8 + i * 1.7)}"/>`).join('')}</g>`;
+const motes = (t, n, col, seedv, box = [0, 0, 1920, 1080], speed = 18) => { srand(seedv); let s = ''; for (let i = 0; i < n; i++) { const x0 = rr(box[0], box[2]), y0 = rr(box[1], box[3]), r = rr(2, 6), ph = rr(0, 6.28);
+  const x = x0 + Math.sin(t * .6 + ph) * 30, y = box[1] + ((y0 - box[1] - t * speed * rr(.5, 1.4)) % (box[3] - box[1]) + (box[3] - box[1])) % (box[3] - box[1]);
+  s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="${(.35 + .45 * Math.sin(t * 2 + ph) ** 2).toFixed(2)}"/>`; } return s; };
+const burst = (x, y, p, col, n = 10, R = 120) => p <= 0 || p >= 1 ? '' : Array.from({ length: n }, (_, i) => { const a = i / n * 6.28 + .3, d = easeOut(p) * R, r = (1 - p) * 9 + 2;
+  return sparkle(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 1.6, col, 1 - p); }).join('') + `<circle cx="${x}" cy="${y}" r="${easeOut(p) * R * .8}" fill="none" stroke="${col}" stroke-width="${(1 - p) * 10}" opacity="${1 - p}"/>`;
+const leafShape = (x, y, L, ang, c) => { const r = ang * Math.PI / 180, ca = Math.cos(r), sa = Math.sin(r), P = (u, v) => `${(x + u * ca - v * sa).toFixed(1)} ${(y + u * sa + v * ca).toFixed(1)}`;
+  return `<path d="M${P(0, 0)} C${P(L * .3, -L * .32)} ${P(L * .8, -L * .26)} ${P(L, 0)} C${P(L * .8, L * .26)} ${P(L * .3, L * .32)} ${P(0, 0)}Z" fill="${c}"/><path d="M${P(L * .05, 0)} L${P(L * .85, 0)}" stroke="${tone(c, -.12)}" stroke-width="${L * .03}" stroke-linecap="round"/>`; };
+const fgLeaves = (side, t, col) => { const x = side < 0 ? -40 : 1960, sw = Math.sin(t * 1.3) * 3; let s = '';
+  [[-60, 330], [-30, 300], [0, 360], [25, 280], [55, 240]].forEach(([a, L], i) => s += leafShape(x, side < 0 ? 1120 - i * 30 : 1100 - i * 34, L, (side < 0 ? -a - 20 : 180 + a + 20) + sw, i % 2 ? tone(col, .06) : col)); return `<g filter="url(#b4)">${s}</g>`; };
+const fig = (x, y, r, sq = 1) => `<g transform="translate(${x} ${y}) scale(${1 / Math.sqrt(sq)} ${sq})"><circle cy="${r * .12}" r="${r}" fill="#4A1660"/><circle r="${r}" fill="#8A3AA8"/><circle cx="${-r * .3}" cy="${-r * .32}" r="${r * .34}" fill="#B678D6"/><path d="M0 ${-r * .9} q${r * .1} ${-r * .45} ${r * .45} ${-r * .55}" stroke="#2F8A3A" stroke-width="${r * .26}" fill="none" stroke-linecap="round"/></g>`;
+const seedS = (x, y, r, crack = 0) => `<g transform="translate(${x} ${y})"><g transform="translate(${-crack * r * .5} 0) rotate(${-crack * 25})"><path d="M0 ${-r * .9} A${r * 1.2} ${r * .9} 0 0 0 0 ${r * .9}Z" fill="#6A3A1E"/></g><g transform="translate(${crack * r * .5} 0) rotate(${crack * 25})"><path d="M0 ${-r * .9} A${r * 1.2} ${r * .9} 0 0 1 0 ${r * .9}Z" fill="#7E4626"/><ellipse cx="${r * .45}" cy="${-r * .3}" rx="${r * .35}" ry="${r * .2}" fill="#B07A44"/></g></g>`;
+const vbird = (x, y, s, f, c) => `<path d="M${x - s} ${y - s * .3 * f} Q${x - s * .5} ${y - s * .5 * f} ${x} ${y} Q${x + s * .5} ${y - s * .5 * f} ${x + s} ${y - s * .3 * f}" stroke="${c}" stroke-width="${s * .22}" fill="none" stroke-linecap="round"/>`;
+// toucan with a flapping wing (perch + feet clipped away)
+const flyer = (x, y, sc, rot, flap, id, o = {}) => { const ws = Math.cos(flap); // 1 = up, -1 = down
+  const wing = (dark) => `<g transform="translate(-40 -195) scale(1 ${ws * (dark ? .85 : 1)}) rotate(${dark ? -12 : 0})"><path d="M0 0 C-40 -20 -120 -110 -210 -120 C-170 -80 -150 -40 -120 -10 C-90 10 -40 14 0 0Z" fill="${dark ? '#1A2468' : '#2E3E92'}"/>${dark ? '' : '<path d="M-20 -8 C-70 -40 -140 -100 -200 -112" stroke="#4A5ABA" stroke-width="10" fill="none" stroke-linecap="round"/>'}</g>`;
+  return `<clipPath id="fc${id}"><rect x="-500" y="-900" width="1000" height="836"/></clipPath><g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${wing(true)}<g clip-path="url(#fc${id})">${toucan(o, id)}</g>${wing(false)}</g>`; };
+// proper fig tree that grows: trunk + branches + scalloped canopy clumps
+const figTree = (x, y, g, sd, H = 560) => { if (g <= 0) return ''; const h = H * g, w = 26 * g + 8; let s = `<ellipse cx="${x + 30}" cy="${y + 6}" rx="${h * .42}" ry="${h * .05}" fill="#1A1440" opacity=".25"/>`;
+  s += `<path d="${tube([[x, y + 10], [x - 8 * g, y - h * .35], [x + 6 * g, y - h * .62]], w, w * .55, 20)}" fill="#7A4A2E"/><path d="${tube([[x + w * .25, y + 4], [x - 4 * g, y - h * .4]], w * .3, w * .2, 10)}" fill="#9A6440"/>`;
+  [[-1, .5, .3], [1, .58, .28], [-1, .7, .2]].forEach(([sd2, f, L]) => s += `<path d="${tube([[x, y - h * f], [x + sd2 * h * L * .6, y - h * (f + .08)], [x + sd2 * h * L, y - h * (f + .18)]], w * .4, w * .2, 14)}" fill="#7A4A2E"/>`);
+  [[0, .78, .34, '#2E8F42'], [-.24, .66, .24, '#2E8F42'], [.25, .64, .25, '#2E8F42'], [-.1, .84, .24, '#3EAB4E'], [.12, .76, .22, '#3EAB4E'], [-.02, .9, .16, '#5CC860']].forEach(([dx, f, r, c], i) => {
+    const sg = easeOut(seg(g, i * .08, .5 + i * .08)); if (sg > 0) s += `<path d="${scallop(x + dx * h, y - h * f, r * h * sg, r * h * .82 * sg, 7, .12, 0, sd + i)}" fill="${c}"/>`; });
+  return s; };
+const FIGS = [[-.18, .7], [.16, .66], [.02, .82], [-.08, .58], [.22, .78], [-.24, .8], [.08, .6]];
+
+// rainforest clearing, built like the reference: pale fog trunks far back, mid trunks, terraced ground, vine loops,
+// big dark framing trunks with lianas and climbing leaves, ferns / broad plants / flower spikes in front
+const CL = {};
+function clearingBack(t) { let s = '';
+  const [sk, skd] = linGrad([[0, '#B8F27A'], [.5, '#8EE8A0'], [1, '#C8F5B0']]); s += skd + `<rect width="1920" height="1080" fill="url(#${sk})"/>`;
+  s += [[160, 70], [520, 90], [880, 60], [1180, 110], [1560, 80], [1800, 60]].map(([x, w]) => `<path d="${rrect(x - w / 2, -40, w, 1000, w / 2)}" fill="#9AE8B0" opacity=".75"/>`).join('');
+  s += fog(500, 300, '#E8FFD8', .55);
+  s += [[330, 110, '#5FA86A'], [700, 80, '#6AB874'], [1360, 120, '#58A066'], [1700, 90, '#64B070']].map(([x, w, c]) => trunk(x, -60, 820, w, c, { seed: x })).join('');
+  s += broadPlant(560, 820, 120, '#6AC06A', 6) + broadPlant(1240, 830, 140, '#5AB45E', 7) + flowerSpike(1460, 820, 120, '#FFC23A') + flowerSpike(1500, 826, 90, '#FF9A3A');
+  s += terraces(780, ['#9EDC3A', '#86CC2E', '#74BC28', '#62A822']);
+  s += `<g opacity=".5">${pool(960, 870, 520, 60, ['#B4EC52', '#C8F466'])}</g>`;
+  return s; }
+function clearingFront(t) { let s = '';
+  s += vineLoop(-40, 120, 640, 60, 120, 30, '#3E9A3A') + vineLoop(1100, 40, 1980, 110, 150, 34, '#2F8A34') + vineLoop(380, -20, 980, -30, 140, 24, '#4CAA44');
+  s += trunk(90, -60, 1100, 190, '#8A2E46', { seed: 5 }) + trunk(1830, -60, 1100, 210, '#7A2A4A', { seed: 9 });
+  s += dotted([[60, 1000], [150, 760], [80, 520], [170, 260], [100, 0]], '#E87A3A', 6, 26);
+  s += leafVine([[1750, 1060], [1700, 860], [1760, 660], [1700, 460]], '#2F8A44', 7);
+  const sw = Math.sin(t * 1.2) * 2;
+  s += `<g transform="rotate(${sw} 380 1080)">${fern(380, 1080, 300, '#1E5A4A', -40)}</g><g transform="rotate(${-sw} 1520 1080)">${fern(1520, 1090, 340, '#1E5A4A', 50)}</g>`;
+  s += broadPlant(230, 1090, 260, '#1E6A4A', 6, 150) + broadPlant(1690, 1100, 240, '#24704E', 5, 130);
+  s += `<path d="${scallop(240, 1060, 260, 120, 7, .16, 0, 77)}" fill="#14503A"/><path d="${scallop(1700, 1070, 240, 110, 7, .16, 0, 78)}" fill="#14503A"/>`;
+  return s; }
+
+window.seek = async (t) => { _gid = 0; let s = BASE_DEFS;
+  // toucan beak tip in world space for a toucan drawn at (tx,ty) scale sc with head rotation hd (deg, + = up)
+  const tipAt = (tx, ty, sc, hd) => { const px = -15, py = -255, lx = 140 - px, ly = -300 - py, a = -hd * Math.PI / 180; return [tx + (px + lx * Math.cos(a) - ly * Math.sin(a)) * sc, ty + (py + lx * Math.sin(a) + ly * Math.cos(a)) * sc]; };
+  // ================= S1 wide clearing: look around, hop closer, spot the fig =================
+  if (t < 3.9) {
+    const z = lerp(1, 1.08, ease(t / 3.9)), sway = Math.sin(t * 1.4) * 6;
+    const head = pose(t, [[0, 0], [.4, -12, .3], [1.2, 14, .3], [1.9, 0, .25], [2.85, 22, .25]]);
+    const sq = pose(t, [[0, 1], [1.95, .8, .14, 0], [2.12, 1.15, .1, 0], [2.42, .84, .08, 0], [2.54, 1, .3]]);
+    const hop = inOut(seg(t, 2.12, 2.44)), hx = lerp(0, 130, hop), hy = -Math.sin(hop * Math.PI) * 70;
+    const look = pose(t, [[0, [0, 0]], [.4, [-1, 0]], [1.2, [1, 0]], [1.9, [0, 0]], [2.85, [1, -1]]]);
+    const bl = blinks(t, [1.55]), br = breathe(t);
+    s += `<g transform="translate(960 560) scale(${z}) translate(-960 -560)">` + (CL.b || (CL.b = clearingBack(0))) + shafts(t, '#FFFDE0', .4);
+    s += trunk(560, -60, 900, 120, '#B0582E', { seed: 31 }) + `<path d="${tube([[580, 690], [800, 676], [1120, 668]], 22, 16, 20)}" fill="#8A3A2A"/><path d="${tube([[600, 682], [1100, 660]], 6, 4, 10)}" fill="#B05A3A"/>`;
+    s += `<path d="${tube([[1250, 190], [1260 + sway * .5, 330], [1290 + sway, 430]], 7, 5, 24)}" fill="#2F7A3A"/>` + fig(1290 + sway, 470, 34);
+    s += `<g transform="translate(${880 + hx} ${720 + hy})"><g transform="scale(1.1)">${toucan({ head, look, blink: bl, breath: br, squash: sq, perch: false }, 'a')}</g></g>`;
+    s += motes(t, 40, '#FFF6C8', 11, [0, 0, 1920, 1000], 14) + clearingFront(t) + `</g>`;
+    s += caption('A toucan spots a ripe fig.', capA(t, .4, 3.2));
+  }
+  // ================= S2 close-up acting: lunge, bite, toss, catch, gulp; callout shows the seeds =================
+  const closeUp = (tt) => { let c = '';
+    c += `<g filter="url(#b8)" transform="translate(960 540) scale(1.7) translate(-1100 -500)">${CL.b || (CL.b = clearingBack(0))}</g><rect width="1920" height="1080" fill="#C8F5B0" opacity=".15"/>`;
+    const head = pose(tt, [[3.6, 22], [4.5, 6, .3], [4.95, 24, .16, 1.2], [5.35, 14, .2], [5.6, 46, .18, 1.3], [6.05, 38, .12], [6.35, 8, .25], [8.6, 0, .3]]);
+    const lunge = pose(tt, [[3.6, 0], [4.5, -40, .3], [4.95, 70, .16, 1.2], [5.35, 20, .3], [6.4, 0, .4]]);
+    const beak = pose(tt, [[3.6, 0], [4.6, .9, .2, 0], [5.15, 0, .08, 0], [5.6, .25, .1, 0], [5.95, 1, .1, 0], [6.25, 0, .07, 0]]);
+    const sq = pose(tt, [[3.6, 1], [4.5, .92, .3], [4.95, 1.06, .16], [6.3, .86, .1, 0], [6.42, 1.06, .12, 0], [6.6, 1, .3], [8.7, .8, .18, 0], [8.95, 1.25, .08, 0]]);
+    const look = pose(tt, [[3.6, [1, -1]], [5.6, [1, -1]], [5.7, [.5, -1.4]], [6.5, [0, 0]], [7.3, [0, .3]]]);
+    const lid = Math.max(blinks(tt, [6.25]), pose(tt, [[3.6, 0], [7.2, .62, .35, 0], [8.1, 0, .2, 0]]));
+    const TX = 640 + lunge, TY = 1380 - (tt > 8.95 ? inOut(seg(tt, 8.95, 9.3)) * 1600 : 0), SC = 2.7;
+    const sway = Math.sin(tt * 1.4) * 8, [bx, by] = tipAt(TX, TY, SC, head);
+    // the fig: hanging, bitten (rides on the beak), tossed, caught
+    let fx = 1330 + sway, fy = 420, fr = 50;
+    if (tt >= 5.15 && tt < 5.6) { fx = bx - 30; fy = by + 10; }
+    else if (tt >= 5.6 && tt < 6.25) { const u = seg(tt, 5.6, 6.25); fx = lerp(bx - 30, bx - 40, u); fy = by - 40 - Math.sin(u * Math.PI) * 170; }
+    if (tt < 5.15) c += `<path d="${tube([[1330, -40], [1345 + sway * .5, 300], [fx, fy - 46]], 12, 9, 24)}" fill="#2F7A3A"/>` + leafShape(1340, 120, 110, 20, '#3EAB4E');
+    else c += `<path d="${tube([[1330, -40], [1345 + sway * .5, 300], [1360 + Math.sin(tt * 9) * 30 * Math.exp(-(tt - 5.15) * 2), 470]], 12, 9, 24)}" fill="#2F7A3A"/>` + leafShape(1340, 120, 110, 20, '#3EAB4E');
+    if (tt < 6.3) c += fig(fx, fy, fr * (tt > 6.1 ? 1 - seg(tt, 6.1, 6.3) : 1), 1 + (tt > 5.6 && tt < 6.25 ? .08 * Math.sin(tt * 30) : 0));
+    // toucan
+    c += `<g transform="translate(${TX} ${TY}) scale(${SC})">${toucan({ head, beakOpen: beak, look, blink: lid, breath: breathe(tt), squash: sq, perch: false, wingLift: tt > 8.7 ? 20 : 0 }, 'cu')}</g>`;
+    // gulp bulge travelling down the throat
+    if (tt > 6.3 && tt < 7.1) { const u = seg(tt, 6.3, 7.1); c += `<ellipse cx="${TX + (-65 + u * 10) * SC}" cy="${TY + (-230 + u * 130) * SC}" rx="${34 * (1 - u * .4)}" ry="${28 * (1 - u * .4)}" fill="#C8B400" opacity=".7"/>`; }
+    c += burst(bx, by, seg(tt, 5.15, 5.7), '#FFFFFF', 8, 90) + burst(TX - 60 * SC, TY - 220 * SC, seg(tt, 6.35, 7), '#FFE58A', 10, 140);
+    // callout: seeds ride along inside
+    const cp = tt < 8.6 ? seg(tt, 7.3, 8.1) : 1 - seg(tt, 8.6, 8.85);
+    const seedsIn = `<rect x="-200" y="-200" width="400" height="400" fill="#7A1E4A"/>${glow(0, 0, 160, '#FF6A9A', .5)}${[[-50, -20], [20, -50], [40, 30], [-20, 50], [-60, 40]].map(([x, y], i) => seedS(x, y + Math.sin(tt * 4 + i) * 5, 16)).join('')}`;
+    c += callout(cp, TX - 70 * SC, TY - 150 * SC, 1500, 560, 170, seedsIn, 'seed');
+    c += pill(tt < 8.6 ? seg(tt, 7.9, 8.2) : 1 - seg(tt, 8.6, 8.75), 1500, 790, 'fig seeds', '#FF3D7A');
+    return c; };
+  if (t >= 3.3 && t < 9.6) {
+    const p = seg(t, 3.3, 3.9);
+    const tipW = [880 + 130 + (-15 + 155) * 1.1, 720 - 255 * 1.1];
+    if (t < 3.9) s += irisOpen(p, tipW[0] - 60, tipW[1] + 40, closeUp(t), 'cu');
+    else s += closeUp(t);
+    s += caption('Snap!', capA(t, 4.95, 5.9)) + caption('...gulp.', capA(t, 6.3, 7.2)) + caption('Its seeds ride along inside.', capA(t, 7.4, 8.9));
+  }
+  // ================= S3 flight (whip in), seed drop, camera follows the seed down =================
+  if (t >= 9.25 && t < 14.6) {
+    const a = seg(t, 9.25, 9.45), u = seg(t, 9.3, 12.6), flap = t * 9;
+    const fxp = tt => tt < 10.4 ? lerp(-260, 820, inOut(seg(tt, 9.3, 10.4))) : tt < 12 ? lerp(820, 1120, seg(tt, 10.4, 12)) : lerp(1120, 2300, inOut(seg(tt, 12, 13.2)));
+    const camY = inOut(seg(t, 12.1, 14.4)) * 1500;
+    const tx = fxp(t), ty = 420 + Math.sin(u * Math.PI * 2.5) * 50 - Math.sin(flap) * 14;
+    const [sk, skd] = linGrad([[0, '#2A1468'], [.55, '#C2468A'], [1, '#FFB36A']]);
+    s += `<g opacity="${a}"><g transform="translate(0 ${-camY})">${skd}<rect y="-200" width="1920" height="1300" fill="url(#${sk})"/>`;
+    s += `<circle cx="1400" cy="640" r="380" fill="#FFB86A" opacity=".25"/><circle cx="1400" cy="640" r="240" fill="#FFD08A" opacity=".35"/><circle cx="1400" cy="640" r="130" fill="#FFF0C0"/>` + rays(1400, 640, 14, 1400, '#FFE0A0', .18, t * 3);
+    srand(5); s += stars(30, [0, 0, 1920, 300]);
+    const par = (sp) => -((t - 9) * sp % 1920), layer = (sp, L) => `<g transform="translate(${par(sp)} 0)">${L}<g transform="translate(1920 0)">${L}</g></g>`;
+    if (!CL.p1) { srand(61); let L = ''; for (let x = -200; x < 2120; x += 260) L += `<path d="${scallop(x, 730, 200, rr(140, 220), 4, .08, 0, x)}" fill="#8A4A9A"/>`; CL.p1 = L + `<rect x="-200" y="740" width="2400" height="400" fill="#8A4A9A"/>`; }
+    if (!CL.p2) { let L = ''; [[0, 300, 330], [520, 260, 270], [980, 340, 380], [1500, 280, 300]].forEach(([x, w, h]) => L += cliff(x, 860, w, h, '#4A3A9A')); CL.p2 = L; }
+    s += layer(25, CL.p1) + fog(640, 200, '#FF9AB0', .35) + layer(70, CL.p2);
+    const [sea, seaD] = linGrad([[0, '#D8609A'], [1, '#3A2A8A']]); s += seaD + `<rect y="850" width="1920" height="230" fill="url(#${sea})"/>`;
+    // the canopy and the forest floor continue BELOW the frame for the follow-down
+    if (!CL.dn) { srand(64); let L = ''; for (let x = -100; x < 2020; x += 120) L += `<path d="${scallop(x, 1000 + rr(-20, 20), 110, rr(80, 120), 6, .14, 0, x + 3)}" fill="${['#1A3A3A', '#163030', '#1E4440'][Math.abs(Math.round(x / 120)) % 3]}"/>`;
+      for (let x = 80; x < 1920; x += 360) L += palmT(x, 1010, 300, '#123030');
+      L += `<rect x="-200" y="1040" width="2400" height="700" fill="#163030"/>`;
+      srand(65); for (let i = 0; i < 40; i++) L += `<path d="${scallop(rr(0, 1920), rr(1100, 1600), rr(60, 140), rr(40, 90), 6, .16, 0, 200 + i)}" fill="${['#1E4A40', '#24584A', '#183C36'][i % 3]}"/>`;
+      for (let x = 0; x < 1920; x += 240) L += trunk(x + 60, 1150, 1760, 70, '#4A2E3A', { seed: x });
+      const [g2, g2d] = linGrad([[0, '#2E6A3A'], [1, '#5FB84A']]); L += g2d + `<rect x="-200" y="1700" width="2400" height="900" fill="url(#${g2})"/>`;
+      srand(66); for (let i = 0; i < 70; i++) { const x = rr(0, 1920); L += `<path d="${tube([[x, 1950], [x + rr(-10, 10), 1950 - rr(20, 50)]], 5, 2, 6)}" fill="${i % 2 ? '#3EA84A' : '#5CC860'}"/>`; }
+      L += `<path d="M-100 1950 C600 1930 1300 1960 2020 1940 L2020 2700 L-100 2700Z" fill="#7A4A2E"/>`; CL.dn = L; }
+    s += `<g transform="translate(${par(300) * (1 - seg(t, 12.1, 12.6))} 0)">${CL.dn}</g>`;
+    srand(8); for (let i = 0; i < 6; i++) { const bx = (rr(0, 1920) - (t - 9) * 90 + 3840) % 1920, by = rr(160, 380); s += vbird(bx, by, 14, Math.sin(t * 8 + i), '#3A1A5A'); }
+    s += `</g>`;
+    for (let i = 0; i < 6; i++) { const ly = ty - 260 + i * 50 - camY, L = 160 + (i % 3) * 60; s += `<path d="${tube([[tx - 230 - L, ly], [tx - 230, ly]], 3, 1.5, 4)}" fill="#FFFFFF" opacity="${.25 + .1 * (i % 2)}"/>`; }
+    const fhead = pose(t, [[9.3, 0], [10.6, 10, .3], [11.2, -6, .3], [11.9, 4, .3]]);
+    s += `<g transform="translate(${tx} ${ty - camY}) rotate(${-8 + Math.sin(t * 2) * 4})"><g transform="scale(.72)">` + flyer(0, 0, 1, 0, flap, 'b', { head: fhead, blink: blinks(t, [10.9]), perch: false }) + `</g></g>`;
+    // the seed: dropped at 11.6, then the camera follows it down to the forest floor
+    if (t > 11.6) { const d = seg(t, 11.6, 12.4), sx0 = fxp(11.6) - 40, sx = lerp(sx0, 960, inOut(seg(t, 11.8, 13))) + Math.sin(t * 5) * 14, syW = 470 + Math.min(1, d) * 200 + camY * .95 + (t > 14 ? (t - 14) * 400 : 0);
+      for (let k = 1; k < 8; k++) s += `<circle cx="${sx - Math.sin((t - k * .03) * 5) * 4}" cy="${syW - camY - k * 14}" r="${11 - k}" fill="#FFE58A" opacity="${(.5 - k * .06).toFixed(2)}"/>`;
+      s += glow(sx, syW - camY, 70, '#FFE58A', .6) + `<g transform="rotate(${t * 220} ${sx} ${syW - camY})">${seedS(sx, syW - camY, 14)}</g>`; }
+    s += whip(seg(t, 9.25, 9.6)) + `</g>`;
+    s += caption('It flies off...', capA(t, 9.7, 11.5)) + caption('...and drops the seed far away.', capA(t, 11.7, 14.3));
+  }
+  // ================= S3 underground =================
+  if (t >= 14.2 && t < 21.8) {
+    const a = seg(t, 14.2, 14.8), land = seg(t, 14.4, 15.2), rain = seg(t, 15.4, 18.2), crack = easeOut(seg(t, 17.6, 18.2)), root = ease(seg(t, 18, 21.2)), up = ease(seg(t, 18.6, 21.4));
+    const GY = 470, SX = 960, SY = GY + 150;
+    const [sk, skd] = linGrad([[0, mixc('#6A8AB8', '#8FD8FF', seg(t, 18, 19))], [1, mixc('#A8BCD8', '#E0F6FF', seg(t, 18, 19))]]);
+    s += `<g opacity="${a}">${skd}<rect width="1920" height="${GY + 20}" fill="url(#${sk})"/>`;
+    s += `<g opacity="${1 - seg(t, 18, 19)}">${[[300, 120], [800, 90], [1400, 140]].map(([x, y]) => cloud(x + Math.sin(t) * 10, y, 1.6, '#8A9AC0')).join('')}</g>`;
+    if (t > 18.4) s += `<g opacity="${seg(t, 18.4, 19.2)}"><circle cx="1600" cy="130" r="70" fill="#FFF2B0"/>${rays(1600, 130, 12, 900, '#FFF2B0', .2, t * 4)}</g>`;
+    // grass line + soil layers
+    s += `<path d="M0 ${GY} C600 ${GY - 20} 1300 ${GY + 10} 1920 ${GY - 10} L1920 1080 L0 1080Z" fill="#7A4A2E"/>`;
+    [[GY + 160, '#6A3E26'], [GY + 330, '#5A3220'], [GY + 480, '#4A281A']].forEach(([y, c]) => s += `<path d="M0 ${y} C500 ${y - 25} 1400 ${y + 25} 1920 ${y - 10} L1920 1080 L0 1080Z" fill="${c}"/>`);
+    srand(12); for (let i = 0; i < 26; i++) { const x = rr(0, 1920), y = rr(GY + 40, 1060); s += `<ellipse cx="${x}" cy="${y}" rx="${rr(10, 26)}" ry="${rr(6, 14)}" fill="#8A5A3A" opacity=".6"/>`; }
+    srand(13); for (let i = 0; i < 4; i++) { const x = rr(100, 1800), y = rr(GY + 200, 1000); s += `<path d="${scallop(x, y, rr(30, 50), rr(20, 30), 5, .2, 0, 90 + i)}" fill="#9A8A88"/><ellipse cx="${x - 10}" cy="${y - 8}" rx="14" ry="7" fill="#B8A8A4"/>`; }
+    // strata bands with pebbles + old roots from neighbour plants, a worm, a beetle
+    [[GY + 240, '#8A5A3A'], [GY + 410, '#6A3E28']].forEach(([y, c]) => { srand(y); for (let x = 0; x < 1920; x += 46) s += `<ellipse cx="${x + rr(-10, 10)}" cy="${y + rr(-14, 14)}" rx="${rr(8, 16)}" ry="${rr(5, 9)}" fill="${c}"/>`; });
+    s += `<path d="${tube([[260, GY], [300, GY + 160], [230, GY + 330], [320, GY + 520]], 22, 6, 30)}" fill="#C8A070"/><path d="${tube([[300, GY + 160], [420, GY + 260], [470, GY + 400]], 10, 3, 20)}" fill="#C8A070"/>`;
+    s += `<path d="${tube([[1700, GY], [1640, GY + 200], [1720, GY + 380]], 20, 6, 24)}" fill="#C8A070"/><path d="${tube([[1650, GY + 180], [1520, GY + 300]], 9, 3, 12)}" fill="#C8A070"/>`;
+    { const wx = 520 + Math.sin(t * 1.3) * 40, wy = GY + 300; s += `<path d="${tube([[wx - 70, wy + Math.sin(t * 4) * 8], [wx - 30, wy - 14], [wx + 10, wy + 10 + Math.sin(t * 4 + 1) * 8], [wx + 50, wy - 6]], 13, 11, 30)}" fill="#E8828A"/><circle cx="${wx + 48}" cy="${wy - 8}" r="3" fill="#2A1238"/>`; }
+    { const bx = 1380 + Math.sin(t * .9) * 60, by = GY + 120; s += `<ellipse cx="${bx}" cy="${by}" rx="22" ry="15" fill="#2E8A6A"/><ellipse cx="${bx - 6}" cy="${by - 5}" rx="9" ry="5" fill="#5AC89A"/><circle cx="${bx + 20}" cy="${by}" r="8" fill="#1A4A3A"/>` + [-12, 0, 12].map(dx => `<path d="${tube([[bx + dx, by + 10], [bx + dx - 6, by + 22]], 2.5, 2, 4)}" fill="#1A4A3A"/>`).join(''); }
+    // surface plants framing the cut-away
+    s += fern(160, GY + 10, 220, '#2F7A3A', -30) + broadPlant(420, GY + 16, 140, '#3E9A44', 6) + flowerSpike(620, GY + 10, 110, '#FF7A5A') + fern(1780, GY + 6, 240, '#2F7A3A', 40) + broadPlant(1520, GY + 10, 150, '#3E9A44', 6) + flowerSpike(1300, GY + 6, 100, '#FFC23A');
+    // rain splashes on the surface
+    if (rain > 0 && rain < 1) { srand(18); for (let i = 0; i < 16; i++) { const x = rr(0, 1920), ph = (t * 3 + rr(0, 1)) % 1; s += `<ellipse cx="${x}" cy="${GY - 4}" rx="${6 + ph * 22}" ry="${2 + ph * 5}" fill="none" stroke="#CFE8FF" stroke-width="3" opacity="${1 - ph}"/>`; } }
+    s += `<path d="M0 ${GY - 8} C600 ${GY - 28} 1300 ${GY + 2} 1920 ${GY - 18} L1920 ${GY + 22} C1300 ${GY + 40} 600 ${GY + 12} 0 ${GY + 30}Z" fill="#4CB84A"/>`;
+    srand(14); for (let i = 0; i < 60; i++) { const x = rr(0, 1920); s += `<path d="${tube([[x, GY + 10], [x + rr(-8, 8), GY - rr(18, 40)]], 4, 2, 6)}" fill="${i % 2 ? '#3EA84A' : '#5CC860'}"/>`; }
+    // rain + seeping drops
+    if (rain > 0 && rain < 1) { srand(15); for (let i = 0; i < 70; i++) { const x = rr(0, 1920), y = ((rr(0, GY) + t * 1400) % (GY + 60)) - 40; s += `<path d="${tube([[x, y], [x - 6, y + 34]], 2.5, 2, 4)}" fill="#CFE8FF" opacity=".7"/>`; } }
+    if (rain > 0) { srand(16); for (let i = 0; i < 14; i++) { const x = SX + rr(-260, 260), d = ((rr(0, 1) + rain * 1.6) % 1); if (rain < 1) s += `<path d="M${x} ${GY + 20 + d * (SY - GY - 30)} q8 14 0 20 q-8 -6 0 -20Z" fill="#7FD0FF" opacity="${.8 * (1 - d)}"/>`; } }
+    // seed: lands, gets covered, cracks
+    const sy = lerp(-60, GY + 10, easeOut(land)) + ease(seg(t, 15.2, 16.4)) * (SY - GY - 10);
+    s += glow(SX, sy, 120 + crack * 80, '#FFE58A', .25 + crack * .35) + seedS(SX, sy, 30, crack);
+    // roots down
+    if (root > 0) [[-1, 1], [1, .85], [0, 1.15], [-1, .6], [1, .55]].forEach(([d, L], i) => { const r = cl(root * 1.3 - i * .12); if (r > 0) s += `<path d="${tube([[SX, SY + 10], [SX + d * 60 * L * r, SY + 120 * L * r], [SX + d * 120 * L * r, SY + 260 * L * r]], 9 - i, 2, 20)}" fill="#F4E0B8"/>`; });
+    // sprout up to the surface and above
+    if (up > 0) { const top = lerp(SY, GY - 260, up); s += `<path d="${tube([[SX, SY - 10], [SX + 14, (SY + top) / 2], [SX - 6, top]], 10, 7, 24)}" fill="#4CB84A"/>`;
+      if (top < GY - 40) { const lf = easeOut(seg(t, 20, 21)); s += leafShape(SX - 4, top + 6, 90 * lf, -160, '#3EAB4E') + leafShape(SX - 4, top + 6, 100 * lf, -20, '#5CC860'); }
+      s += burst(SX, GY - 10, seg(t, 19.6, 20.6), '#B8FF9A', 12, 160); }
+    s += motes(t, 24, '#FFF6C8', 17, [0, 0, 1920, GY], 8);
+    s += `</g>` + caption('Rain soaks into the soil...', capA(t, 15.6, 18)) + caption('...and the seed wakes up.', capA(t, 18.3, 21.5));
+  }
+  // ================= S4 time-lapse in the clearing =================
+  if (t >= 21.2 && t < 27.9) {
+    const a = seg(t, 21.2, 21.8), tl = seg(t, 21.4, 25.6), cyc = tl * 3, night = Math.pow((1 - Math.cos(cyc * Math.PI * 2)) / 2, 1.6) * (1 - seg(t, 25.2, 25.6));
+    const z = lerp(1.08, 1, ease(seg(t, 21.2, 27.9)));
+    s += `<g opacity="${a}"><g transform="translate(960 900) scale(${z}) translate(-960 -900)">`;
+    s += CL.b || (CL.b = clearingBack(0));
+    s += `<rect width="1920" height="1080" fill="#1A2A8A" opacity="${night * .42}"/><g opacity="${night}">${(() => { srand(21); return stars(70, [0, 0, 1920, 520]); })()}<circle cx="1500" cy="170" r="54" fill="#F2EED8"/>${glow(1500, 170, 200, '#C8D8FF', .4)}</g>`;
+    s += `<g opacity="${(1 - night) * .9}">${shafts(t, '#FFFDE0', .4)}</g>`;
+    // fireflies at night
+    if (night > .05) { srand(27); for (let i = 0; i < 24; i++) { const fx = rr(100, 1820) + Math.sin(t * 2 + i) * 30, fy = rr(500, 900) + Math.cos(t * 1.7 + i) * 20; s += `<circle cx="${fx}" cy="${fy}" r="5" fill="#E8FF8A" opacity="${night * (.4 + .6 * Math.sin(t * 5 + i) ** 2)}"/>` + glow(fx, fy, 24, '#E8FF8A', night * .4); } }
+    const g = ease(tl);
+    s += figTree(960, 900, g, 7);
+    FIGS.forEach(([dx, f], i) => { const p = back(seg(t, 24.4 + i * .18, 24.8 + i * .18)); if (p > 0) s += fig(960 + dx * 560, 900 - f * 560 + 30, 18 * p); });
+    if (t > 24.4) s += burst(960 - .18 * 560, 900 - .7 * 560 + 30, seg(t, 24.4, 25.2), '#FFE58A', 8, 70);
+    const walk = ease(seg(t, 25, 26.8));
+    s += `<g transform="translate(${lerp(-220, 640, walk)} ${900 - Math.abs(Math.sin(walk * Math.PI * 5)) * 12 * (1 - seg(t, 26.6, 26.8))}) scale(.6)">${raccoon({}, 'r')}</g>`;
+    if (t > 25.6) { const l = ease(seg(t, 25.6, 27.2)); s += flyer(lerp(1700, 1010, l), lerp(120, 900 - 560 * .99 + 50, l), .42, lerp(-14, 0, l), t * 9 * (1 - seg(t, 27, 27.2)), 'c');
+      s += burst(1010, 900 - 560 * .99 + 60, seg(t, 27.2, 28), '#FFFFFF', 8, 80); }
+    srand(26); for (let i = 0; i < 4; i++) { const bx2 = 700 + i * 180 + Math.sin(t * 1.4 + i) * 60, by2 = 640 + Math.cos(t * 1.8 + i * 2) * 50, f = Math.abs(Math.sin(t * 14 + i)); s += `<g opacity="${1 - night}" transform="translate(${bx2} ${by2}) scale(${f * .9 + .2} 1)"><ellipse cx="-9" cy="0" rx="10" ry="7" fill="${['#FF8A3D', '#FFC23A', '#FF5A8E', '#7AD0FF'][i]}"/><ellipse cx="9" cy="0" rx="10" ry="7" fill="${['#FF8A3D', '#FFC23A', '#FF5A8E', '#7AD0FF'][i]}"/></g>`; }
+    s += motes(t, 30, '#FFF6C8', 25, [0, 0, 1920, 1000], 10);
+    s += clearingFront(t) + `<rect width="1920" height="1080" fill="#1A2A8A" opacity="${night * .18}"/>`;
+    s += `</g></g>` + caption('Years pass.', capA(t, 21.8, 23.8)) + caption('A new fig tree, full of food.', capA(t, 24.2, 27.6));
+  }
+  // ================= S5 vista: a whole forest grown from seeds =================
+  if (t >= 27.3) {
+    const a = seg(t, 27.3, 27.9), pz = lerp(1.25, 1, ease(seg(t, 27.3, 30)));
+    s += `<g opacity="${a}"><g transform="translate(960 700) scale(${pz}) translate(-960 -700)">`;
+    if (!CL.v) { let v = ''; const [sk, skd] = linGrad([[0, '#58B8FF'], [.6, '#A8E4FF'], [1, '#E8FFE0']]); v += skd + `<rect x="-400" y="-300" width="2720" height="1700" fill="url(#${sk})"/>`;
+      v += `<circle cx="1440" cy="230" r="90" fill="#FFF6C0"/>` + glow(1440, 230, 420, '#FFF2B0', .5);
+      [[120, 330], [1750, 300]].forEach(([x, y]) => v += cloud(x, y, 1.5, '#FFFFFF'));
+      srand(81); [['#9AB8F0', 640, 260], ['#7A9AE0', 700, 200]].forEach(([c, y0, amp], li) => { for (let x = -400; x < 2400; x += 420) v += `<path d="${scallop(x + li * 200, y0, 340, amp + rr(-40, 60), 4, .08, 0, x + li)}" fill="${c}"/>`; v += `<rect x="-400" y="${y0 + 20}" width="2800" height="700" fill="${c}"/>`; });
+      v += fog(560, 260, '#E0F4FF', .6);
+      // rolling hills covered in fig trees, back to front
+      [[700, '#7CCB5A', .5], [800, '#6ABC4A', .7], [900, '#58AA3E', .9], [1010, '#4A9A36', 1.1]].forEach(([y0, c, sz], row) => {
+        v += `<path d="M-400 ${y0} C200 ${y0 - 90} 700 ${y0 + 40} 1100 ${y0 - 60} C1500 ${y0 - 140} 1900 ${y0 + 20} 2320 ${y0 - 40} L2320 1400 L-400 1400Z" fill="${c}"/>`;
+        srand(90 + row); for (let x = -350 + row * 70; x < 2300; x += 260 / sz + rr(-40, 60)) { if (rnd() < .2) continue; v += figTree(x, y0 + rr(-20, 50), 1, 300 + row * 50 + Math.round(x), 300 * sz * rr(.7, 1.25)); } });
+      CL.v = v; }
+    s += CL.v;
+    srand(31); for (let i = 0; i < 6; i++) s += flyer(lerp(-300 - i * 200, 2300, seg(t, 27.3 + i * .12, 30.4)), 380 + [0, 60, -40, 110, 30, 80][i], .24, -6, t * 10 + i * 1.7, 'd' + i);
+    s += motes(t, 40, '#FFFFFF', 29, [0, 0, 1920, 1080], 6) + `</g></g>`;
+    const ta = seg(t, 28, 28.6);
+    if (ta > 0) s += `<g opacity="${ta}" transform="translate(960 ${170 - (1 - ta) * 30})"><text text-anchor="middle" font-family="Nunito" font-weight="900" font-size="104" fill="#1A2A6A" opacity=".35" transform="translate(5 8)">Toucans plant forests.</text><text text-anchor="middle" font-family="Nunito" font-weight="900" font-size="104" fill="#FFFFFF">Toucans plant forests.</text></g>`;
+  }
+  const [vg, vgd] = radGrad([[.6, '#000', 0], [1, '#05031F', .45]], .5, .5, .75); s += vgd + `<rect width="1920" height="1080" fill="url(#${vg})"/>`;
+  document.getElementById('s').innerHTML = s; await document.fonts.ready; };
+seek(0);
+</script></body></html>

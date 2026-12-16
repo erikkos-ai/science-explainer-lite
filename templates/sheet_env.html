@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#151030}svg{display:block}</style></head><body>
+<svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script><script src="../engine/env.js"></script>
+<script>
+// 100 environments = 20 biomes x 5 times/moods. 5 sheets x 20 tiles (each sheet = 4 biomes x 5 times).
+const BIOMES = ['forest', 'jungle', 'desert', 'snow', 'beach', 'reef', 'deep', 'city', 'space', 'moon', 'cave', 'volcano', 'savanna', 'swamp', 'farm', 'canyon', 'ice', 'autumn', 'room', 'lab'];
+const TIMEK = ['day', 'sunset', 'night', 'mist', 'alien'];
+window.DURATION = 5;
+window.seek = async (t) => { _gid = 0; const sheet = Math.floor(t); let s = BASE_DEFS;
+  for (let i = 0; i < 20; i++) { const b = BIOMES[sheet * 4 + Math.floor(i / 5)], tm = TIMEK[i % 5], col = i % 5, row = Math.floor(i / 5);
+    s += `<g transform="translate(${col * 384} ${row * 270})"><clipPath id="e${i}"><rect width="380" height="266" rx="10"/></clipPath><g clip-path="url(#e${i})">
+          <g transform="scale(${380 / 960})">${env(b, tm, 300 + sheet * 50 + i)}</g>
+          <text x="12" y="26" font-family="Nunito" font-weight="800" font-size="18" fill="#fff" opacity=".9">${b} · ${tm}</text></g></g>`; }
+  document.getElementById('s').innerHTML = s; await document.fonts.ready; };
+seek(0);
+</script></body></html>

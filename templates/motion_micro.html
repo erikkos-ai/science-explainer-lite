@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#071E6A}svg{display:block}</style></head>
+<body><svg id="s" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<script src="../engine/lib.js"></script>
+<script>
+// Motion test: inside one breath. Rules from STYLE-RULES §7.
+const W = 1920, H = 1080, S = document.getElementById('s');
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
+const popS = t => { if (t <= 0) return 0; if (t >= 1) return 1; const k = t / 1; return k < .6 ? ease(k / .6) * 1.08 : 1.08 - .08 * ease((k - .6) / .4); };
+// fixed layouts (seeded once)
+srand(5);
+const kinds = () => { const r = rnd(); return r < .62 ? 'N2' : r < .86 ? 'O2' : r < .95 ? 'Ar' : 'CO2'; };
+const far = [...Array(90)].map(() => ({ k: kinds(), x: rr(-100, W + 100), y: rr(-60, H + 60), r: rr(7, 13), a: rr(0, 6.28), ph: rr(0, 6.28) }));
+const hx = 1150, hy = 560;
+const mid = []; for (let i = 0; i < 80; i++) { const x = rr(-60, W + 60), y = rr(-40, H + 40); if (Math.hypot(x - hx, (y - hy) * 1.2) < 380) continue;
+  const z = rnd(); mid.push({ k: kinds(), x, y, r: 12 + z * z * 22, a: rr(0, 6.28), ph: rr(0, 6.28), sp: rr(.3, .8), face: 0 }); }
+mid.forEach(m => m.face = m.r > 28 && rnd() < .3);
+const near = [['N2', 150, 960, 150, .6], ['O2', 1820, 140, 120, 2.1], ['N2', 1700, 1040, 110, -0.4], ['Ar', 60, 120, 90, 0], ['CO2', 620, -30, 80, .3]];
+const specks = [...Array(70)].map(() => ({ x: rr(0, W), y: rr(0, H), r: rr(2, 7), o: rr(.08, .3), ph: rr(0, 6.28) }));
+window.DURATION = 6;
+window.seek = async t => {
+  _gid = 0;
+  const zin = 1 - ease(t / .7), q = t > 4.6 ? ease((t - 4.6) / .8) : 0, zout = 0;
+  const cam = (1 + .08 * (t / 6) + zin * zin * 3) * (1 - q * .55);                 // slow push-in toward the hero
+  let s = BASE_DEFS;
+  const [bg, bgd] = linGrad([[0, '#071E6A'], [.55, '#0A6FA6'], [1, '#18C9BE']]);
+  s += bgd + `<rect width="${W}" height="${H}" fill="url(#${bg})"/>`;
+  const [rg, rgd] = linGrad([[0, '#9FF6FF', .16], [1, '#9FF6FF', 0]], 0, 0, .3, 1);
+  s += rgd + [[-200, 520], [260, 380], [700, 300]].map(([x, w], i) => `<path d="M${x + Math.sin(t * .5 + i) * 30} -50L${x + w} -50L${x + w + 700} ${H + 50}L${x + 500} ${H + 50}Z" fill="url(#${rg})" filter="url(#b22)" opacity="${.8 + .2 * Math.sin(t * .9 + i * 2)}"/>`).join('');
+  let g = '';
+  // environment: structured light shafts from the window (stepped bands, top-right) + the huge blurred lip edge we just left
+  const shafts = [[1500, 260, .10], [1250, 180, .08], [1720, 140, .07]].map(([x, w, a], i) => {
+    const sway = Math.sin(t * .4 + i) * 20;
+    return `<path d="M${x + sway} -60 L${x + w + sway} -60 L${x + w - 700} ${H + 60} L${x - 900} ${H + 60}Z" fill="#CFF8FF" opacity="${a}"/><path d="M${x + w * .3 + sway} -60 L${x + w * .7 + sway} -60 L${x + w * .7 - 780} ${H + 60} L${x + w * .3 - 820} ${H + 60}Z" fill="#E8FFFF" opacity="${a * .8}"/>`; }).join('');
+  s += `<g filter="url(#b8)">${shafts}</g>`;
+  const lipX = 60 - t * 20;
+  g += `<g filter="url(#b22)" opacity=".95"><path d="M${lipX - 400} 160 C${lipX + 120} 150 ${lipX + 300} 420 ${lipX + 250} 560 C${lipX + 300} 700 ${lipX + 120} 960 ${lipX - 400} 940Z" fill="#D9806A"/>
+        <path d="M${lipX - 400} 300 C${lipX + 80} 300 ${lipX + 220} 470 ${lipX + 210} 560 C${lipX + 220} 650 ${lipX + 80} 820 ${lipX - 400} 820Z" fill="#B8455E"/>
+        <path d="M${lipX + 150} 470 C${lipX + 230} 500 ${lipX + 240} 620 ${lipX + 150} 650" stroke="#FFB3A0" stroke-width="18" fill="none"/></g>`;
+  specks.forEach(p => g += `<circle cx="${p.x + t * 26}" cy="${p.y - t * 5 + Math.sin(t + p.ph) * 4}" r="${p.r}" fill="#BFFBFF" opacity="${p.o}"/>`);
+  let f = ''; far.forEach(m => f += molecule(m.k, m.x + t * 18 + Math.sin(t * .7 + m.ph) * 4, m.y + Math.cos(t * .6 + m.ph) * 3, m.r, m.a + t * .1));
+  g += `<g opacity=".38" filter="url(#b8)">${f}</g>`;
+  mid.forEach(m => { const jx = Math.sin(t * 2.2 * m.sp + m.ph) * 6, jy = Math.cos(t * 1.9 * m.sp + m.ph * 1.7) * 6;
+    const mm = molecule(m.k, m.x + t * 42 + jx, m.y + jy, m.r, m.a + Math.sin(t * .5 + m.ph) * .25, { face: m.face ? { blink: 0 } : false });
+    g += m.r < 15 ? `<g filter="url(#b2)" opacity=".85">${mm}</g>` : mm; });
+  // hero: bob + tilt + blink at 2.6 s and 5.1 s
+  const bob = Math.sin(t * 1.6) * 7, tilt = Math.sin(t * 1.1) * .05;
+  const bl = Math.max(0, 1 - Math.abs(t - 2.6) / .09) + Math.max(0, 1 - Math.abs(t - 5.1) / .09);
+  g += `<ellipse cx="${hx}" cy="${hy + 140}" rx="${170 - bob}" ry="24" fill="#05283F" opacity=".25" filter="url(#b14)"/>`;
+  const expr = bl > .5 ? 'sleepy' : t < 1.0 ? 'curious' : t < 1.9 ? 'surprised' : t < 4.4 ? 'happy' : 'laugh';
+  const squash = t > 1.0 && t < 1.25 ? 1 + Math.sin((t - 1.0) / .25 * Math.PI) * .08 : 1;   // little jump of surprise
+  const heroAt = (x, y, r, rot) => `<g transform="translate(${x} ${y}) scale(${1 / squash} ${squash}) translate(${-x} ${-y})">${heroCO2Mini(x, y, r, expr, rot, t < 1.0 ? -1 : 0)}</g>`;
+  let heroTop = '';
+  if (q <= 0) g += heroAt(hx, hy + bob, 104, -0.12 + tilt);
+  else { const AX = 650, AY = 576;   // exact spot on the Earth's breath ring where the next shot starts
+    heroTop = heroAt(hx + (AX - hx) * q, hy + bob + (AY - hy - bob) * q, 104 + (17.6 - 104) * q, (-0.12 + tilt) * (1 - q) + .4 * q); }
+  const ps = popS((t - .8) / .35) * (1 - q);
+  if (ps > 0) g += `<g transform="translate(${hx} ${hy - 190 + bob * .5}) scale(${ps}) translate(${-hx} ${-(hy - 190)})">${tag(hx, hy - 190, 'CO₂ · that was you', '#FF3D6E', { fs: 40 })}</g>`;
+  let n = ''; near.forEach(([k, x, y, r, a], i) => n += molecule(k, x + t * 85 + Math.sin(t * .4 + i) * 10, y + Math.cos(t * .5 + i) * 8, r, a + t * .05));
+  g += `<g filter="url(#b22)" opacity=".9">${n}</g>`;
+  const cblur = zin * zin * 10 + q * 7;
+  s += `<defs><filter id="cz" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${cblur}"/></filter></defs><g filter="url(#cz)" transform="translate(${hx} ${hy}) scale(${cam}) translate(${-hx} ${-hy})">${g}</g>`;
+  if (q > 0) { s += `<rect width="${W}" height="${H}" fill="#0C0F3F" opacity="${q}"/>`;   // the world falls away into space
+    srand(77); s += `<g opacity="${q}">${stars(220, [0, 0, W, H], { sp: .08 })}</g>`; }
+  const [vg, vgd] = radGrad([[.55, '#000', 0], [1, '#020B2A', .55]], .5, .5, .75);
+  s += vgd + `<rect width="${W}" height="${H}" fill="url(#${vg})"/>`;
+  s += heroTop;
+  S.innerHTML = s; await document.fonts.ready;
+};
+seek(0);
+</script></body></html>
