@@ -1,0 +1,76 @@
+{
+ "music": {
+  "prompt": "Original instrumental bed for a 36 second animated science explainer with a calm male voiceover, about what happens inside your skin after a paper cut. Quiet and supportive so the voice sits on top. 0 to 3 seconds cosy curious plucked strings and soft mallets with a tiny sting at 1 second; 3 to 11 seconds light bubbly pizzicato and soft synth plucks; 11 to 17 seconds a gentle rising tension with low strings and soft pulsing percussion, nothing shrill; 17 to 20 seconds a light bouncy chase; 20 to 23 seconds a comic near-silent pause with one low bassoon note; 23 to 36 seconds a warm hopeful resolve with soft piano and strings, ending gently. No vocals, no sirens.",
+  "seconds": 37
+ },
+ "sfx": {
+  "papercut": [
+   "a sharp quick paper cut slice, thin paper edge swish across skin, close up",
+   0.6
+  ],
+  "squelch": [
+   "soft wet liquid welling up and filling, gentle squishy bubbling, cartoon",
+   1.2
+  ],
+  "splash": [
+   "three tiny cartoon plops into liquid, small and cute",
+   1.0
+  ],
+  "sticky": [
+   "a quick series of tiny sticky squishy pops, gooey cartoon",
+   1.6
+  ],
+  "alarm": [
+   "an organic cartoon alarm call, pulsing wobbly warning tone, three pulses, not a siren, playful",
+   1.6
+  ],
+  "squeeze": [
+   "a cartoon blob squeezing through a tight gap, rubbery squish and pop out",
+   0.9
+  ],
+  "catch": [
+   "a quick cartoon grab with a soft wet pop",
+   0.6
+  ],
+  "gulp": [
+   "a big cartoon blob swallowing something whole, deep wet gulp",
+   0.9
+  ],
+  "burp": [
+   "a tiny polite cartoon burp, cute and short",
+   0.6
+  ],
+  "pops": [
+   "many soft bubbly pops in a quick row, like cells popping into place, cute",
+   2.0
+  ],
+  "whoosh": [
+   "a soft airy camera whoosh, gentle",
+   0.8
+  ],
+  "lens": [
+   "a soft magical lens zoom whoosh with a light shimmer",
+   0.9
+  ],
+  "sparkle": [
+   "a short soft magical sparkle chime, gentle and bright",
+   1.2
+  ]
+ },
+ "voice": {
+  "voice_id": "YOUR_VOICE_ID",
+  "model_id": "eleven_v3",
+  "lines": {
+   "l1": "Ouch. A tiny paper cut.",
+   "l2": "Blood rushes into the gap, and so do bacteria.",
+   "l3": "Platelets get sticky and pile up to plug the hole.",
+   "l4": "The hurt cells call for help,",
+   "l5": "and white blood cells squeeze right out of your blood vessels.",
+   "l6": "They hunt the bacteria down.",
+   "l7": "And then there are macrophages.",
+   "l8": "They just swallow them whole.",
+   "l9": "Then the edges pull together, and new cells grow to close the gap.",
+   "l10": "Your body fixes this every single day, without you even noticing."
+  }
+ }
+}
