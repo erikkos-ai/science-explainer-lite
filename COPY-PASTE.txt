@@ -1,0 +1,8 @@
+Install:
+Install the science explainer skill from this folder. Set up everything it needs, render one frame of the paper cut example, and tell me in simple words when it works.
+
+Make an explainer:
+Use the science explainer skill. Make a 30-second animated explainer about: [YOUR QUESTION]. Show me the beat sheet and the characters before you build anything.
+
+Learn a look from a picture:
+Use the science explainer skill. Study this image [ATTACH], compare it side by side with our builders, write down what makes it work, and apply every lesson to every object.
